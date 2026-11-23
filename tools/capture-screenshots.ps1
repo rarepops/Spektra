@@ -12,6 +12,13 @@ already knows the moment it opens.
 Capture is PrintWindow with PW_RENDERFULLCONTENT. The plain flag returns a black
 rectangle for an Avalonia window (verified), so the flag is not optional.
 
+Nothing here touches anyone's own Spektra. Every launch runs with USERPROFILE,
+APPDATA and LOCALAPPDATA pointed into one throwaway profile (-Profile), so the
+real settings, Recent list and audit cache are never read or written. The run
+refuses to start while any Spektra is running, because a running instance takes
+over a new launch's command line, isolated or not, and would open the demo in
+its own window. It closes only the processes it started.
+
 Run tools/make-demo-library.ps1 first, and check the shots afterwards: nothing
 here can tell a half-rendered window from a finished one.
 
@@ -28,6 +35,13 @@ Where the PNGs go. Defaults to the repo's assets folder.
 The two folders for the folder-diff shot. Defaults to the "Diff Demo" pair
 make-demo-library.ps1 writes beside the library.
 
+.PARAMETER Profile
+The throwaway profile every shot of this run shares: created when missing, and
+refused when it already holds files or sits inside the repository. Defaults to
+a new folder in the temp directory. One profile for the whole run, because the
+folder-audit shot reads the audit cache the warm-up fills. It is left behind
+for inspection.
+
 .PARAMETER Shots
 Which shots to take, named by their file name without the "shot-" prefix and
 the extension. Defaults to all four. Regenerating one stale shot is the usual
@@ -41,6 +55,7 @@ param(
   [string]$Exe     = "C:\Program Files\Spektra\spektra.exe",
   [string]$OutDir,
   [string[]]$DiffPair,
+  [string]$Profile,
   [ValidateSet("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff")]
   [string[]]$Shots = @("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff")
 )
@@ -61,26 +76,44 @@ if (-not $DiffPair) {
   $DiffPair = @((Join-Path $diffRoot "Album [FLAC]"), (Join-Path $diffRoot "Album [MP3]"))
 }
 
+if (-not $Profile) { $Profile = Join-Path ([System.IO.Path]::GetTempPath()) "spektra-capture-$(Get-Date -Format yyyyMMdd-HHmmss)" }
+$Profile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Profile).TrimEnd('\')
+
 if (-not (Test-Path $Exe))     { throw "spektra.exe not found at $Exe" }
 if (-not (Test-Path $Library)) { throw "demo library not found at $Library (run make-demo-library.ps1)" }
+# A reused profile restores the last run's windows, tabs and cache, so the shots
+# would no longer show what these command lines open. Inside the checkout it
+# would fill the working tree with settings and a GPU shader cache.
+if ((Test-Path -LiteralPath $Profile) -and (Get-ChildItem -LiteralPath $Profile -Recurse -Force -File | Select-Object -First 1)) {
+  throw "-Profile already holds files; give each run a fresh folder: $Profile"
+}
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path.TrimEnd('\')
+if (($Profile + '\').StartsWith($repo + '\', [StringComparison]::OrdinalIgnoreCase)) {
+  throw "-Profile must be outside the repository: $Profile"
+}
+# The throwaway profile cannot see an ffmpeg downloaded into the real one.
+$exeDir = Split-Path -Parent $Exe
+$besideExe = (Test-Path (Join-Path $exeDir "ffmpeg.exe")) -and (Test-Path (Join-Path $exeDir "ffprobe.exe"))
+$onPath = (Get-Command ffmpeg -CommandType Application -ErrorAction SilentlyContinue) -and (Get-Command ffprobe -CommandType Application -ErrorAction SilentlyContinue)
+if (-not ($besideExe -or $onPath)) {
+  throw "ffmpeg and ffprobe must be next to the exe or on PATH: the throwaway profile has no downloaded copy."
+}
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+# The known folders come back empty unless they exist, so they are made first.
+$settingsDir = Join-Path $Profile "AppData\Roaming\Spektra"
+New-Item -ItemType Directory -Force $settingsDir, (Join-Path $Profile "AppData\Local") | Out-Null
 
-# Stage a layout sized for the capture window, then put the real one back.
+# Stage a layout sized for the capture window as the profile's settings.
 #
-# Spektra persists folder-tab column widths and the tree split, so capturing
-# under whatever is saved photographs one person's monitor: the first attempt
-# here restored a File column 1389 px wide needing 2556 px of layout, and the
-# screenshot showed that column and nothing else, every verdict off to the right.
-# Redirecting APPDATA does not help, because the path comes from
-# GetFolderPath(ApplicationData), which reads the known-folder registry entry
-# rather than the environment variable.
+# Spektra persists folder-tab column widths and the tree split, and its
+# defaults are sized for no window in particular: the first attempt here, run in
+# someone's own profile, restored a File column 1389 px wide needing 2556 px of
+# layout, and the screenshot showed that column and nothing else, every verdict
+# off to the right.
 #
-# This is safe to do in place because the app only harvests layout when its
-# window closes, and every shot below ends in Kill(), so it never writes back
-# over the staged file. The original is restored in the finally block.
-$settingsPath = Join-Path $env:APPDATA "Spektra\settings.json"
-$backupPath   = "$settingsPath.capture-backup"
-$hadSettings  = Test-Path $settingsPath
+# Every shot of the run reads this one file. The app harvests its layout only
+# when a window closes, and every shot ends in Kill(), so no shot writes its
+# window state back for the next one to restore.
 
 # These are LOGICAL units, not pixels, and the difference matters: this script
 # is DPI-aware so it sizes the window in physical pixels, while the app lays out
@@ -104,26 +137,15 @@ $captureLayout = @{
   }
 }
 
-if ($hadSettings) { Copy-Item $settingsPath $backupPath -Force }
-New-Item -ItemType Directory -Force (Split-Path $settingsPath) | Out-Null
 # WriteAllText, not Set-Content -Encoding utf8: PowerShell 5.1 writes a BOM,
 # System.Text.Json rejects it, and SettingsStore.Load swallows the exception and
 # returns defaults. The staged layout then silently does nothing.
-[System.IO.File]::WriteAllText($settingsPath, ($captureLayout | ConvertTo-Json -Depth 4))
-Write-Host "Staged capture layout (yours is backed up at $backupPath)" -ForegroundColor DarkGray
+[System.IO.File]::WriteAllText((Join-Path $settingsDir "settings.json"), ($captureLayout | ConvertTo-Json -Depth 4))
+Write-Host "Capturing in the throwaway profile $Profile" -ForegroundColor DarkGray
 
-function Restore-Settings {
-  if ($script:hadSettings) {
-    if (Test-Path $script:backupPath) {
-      Move-Item $script:backupPath $script:settingsPath -Force
-      Write-Host "Restored your settings." -ForegroundColor DarkGray
-    } else {
-      Write-Warning "Backup missing; your Spektra settings were NOT restored: $script:backupPath"
-    }
-  } elseif (Test-Path $script:settingsPath) {
-    Remove-Item $script:settingsPath -Force
-  }
-}
+# Every Spektra this run started, so the cleanup closes those and nothing else.
+$started = New-Object System.Collections.Generic.List[System.Diagnostics.Process]
+$exeName = [System.IO.Path]::GetFileNameWithoutExtension($Exe)
 
 try {
 
@@ -139,34 +161,6 @@ public class SpektraCap {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr h);
-  [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
-  [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr h);
-  [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint from, uint to, bool attach);
-  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
-  [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
-
-  /// Windows refuses a bare SetForegroundWindow from a process that is not
-  /// already foreground, which is exactly our situation. Attaching to the
-  /// current foreground thread's input queue makes the call legal, which is the
-  /// standard remedy; the attach is always undone.
-  public static bool Focus(IntPtr target) {
-    ShowWindow(target, 9); // SW_RESTORE
-    var fg = GetForegroundWindow();
-    var fgThread = GetWindowThreadProcessId(fg, IntPtr.Zero);
-    var me = GetCurrentThreadId();
-    var attached = fgThread != me && AttachThreadInput(me, fgThread, true);
-    try {
-      BringWindowToTop(target);
-      SetForegroundWindow(target);
-      SetActiveWindow(target);
-    } finally {
-      if (attached) AttachThreadInput(me, fgThread, false);
-    }
-    return GetForegroundWindow() == target;
-  }
 
   private delegate bool EnumProc(IntPtr h, IntPtr p);
   [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb, IntPtr p);
@@ -203,19 +197,36 @@ $WIDTH = 1920; $HEIGHT = 1000
 
 function Test-Wanted { param([string]$Name) $Shots -contains $Name }
 
-function Stop-Spektra {
-  Get-Process spektra -ErrorAction SilentlyContinue | ForEach-Object {
-    $_.Kill(); $_.WaitForExit(5000) | Out-Null
+# Kill, not a close message: a window that closes normally saves its layout into
+# the profile, and the next shot would restore it. Only this run's processes.
+function Stop-Started {
+  foreach ($p in $script:started) {
+    if (-not $p.HasExited) { $p.Kill(); $p.WaitForExit(5000) | Out-Null }
   }
+  $script:started.Clear()
   Start-Sleep -Milliseconds 400
 }
 
 function Start-Shot {
   param([string[]]$SpektraArgs, [int]$SettleSeconds = 6)
-  # A running instance would swallow this command line via SingleInstance and
-  # leave us with no window of our own.
-  Stop-Spektra
-  $p = Start-Process $Exe -ArgumentList $SpektraArgs -PassThru
+  Stop-Started
+  # A running instance takes over a new launch's command line whatever its
+  # environment (the handoff is keyed by the Windows user), so the demo would
+  # open in that window and its profile. With this run's own processes gone,
+  # anything still running belongs to someone else, and is left alone.
+  $running = @(Get-Process -Name "spektra", $exeName -ErrorAction SilentlyContinue)
+  if ($running.Count -gt 0) { throw "Spektra is running (PID $($running[0].Id)). Close it first; this script never closes a Spektra it did not start." }
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $Exe
+  $psi.Arguments = $SpektraArgs -join " "
+  $psi.UseShellExecute = $false
+  $psi.WorkingDirectory = $Profile
+  # All three: any one of them alone can still resolve to the real profile.
+  $psi.EnvironmentVariables["USERPROFILE"] = $Profile
+  $psi.EnvironmentVariables["APPDATA"] = "$Profile\AppData\Roaming"
+  $psi.EnvironmentVariables["LOCALAPPDATA"] = "$Profile\AppData\Local"
+  $p = [System.Diagnostics.Process]::Start($psi)
+  $script:started.Add($p)
   $h = [IntPtr]::Zero
   for ($i = 0; $i -lt 80; $i++) {
     Start-Sleep -Milliseconds 500
@@ -223,15 +234,17 @@ function Start-Shot {
     if ($p.MainWindowHandle -ne [IntPtr]::Zero) { $h = $p.MainWindowHandle; break }
   }
   if ($h -eq [IntPtr]::Zero) { $p.Kill(); throw "no window after 40s: $($SpektraArgs -join ' ')" }
+  # No focus step: PrintWindow draws a window whether or not it is in front, and
+  # shots taken with the window forced to the foreground matched shots taken
+  # without it pixel for pixel, so nothing pulls Spektra over whatever else is open.
   [SpektraCap]::SetWindowPos($h, [IntPtr]::Zero, 60, 40, $WIDTH, $HEIGHT, 0x0040) | Out-Null
-  [SpektraCap]::Focus($h) | Out-Null
   Start-Sleep -Seconds $SettleSeconds
   @{ Proc = $p; Handle = $h }
 }
 
 # The Duplicate Detective window is a SECOND top-level window of the same
-# process, and Process.MainWindowHandle only ever reports the first. Sizing and
-# focusing happen here too, so both shots of this window agree on the framing.
+# process, and Process.MainWindowHandle only ever reports the first. Sizing
+# happens here too, so both shots of this window agree on the framing.
 function Get-DupesWindow {
   param($Proc)
   foreach ($w in [SpektraCap]::WindowsOf($Proc.Id)) {
@@ -240,7 +253,6 @@ function Get-DupesWindow {
     if ($parts[1] -like "*Duplicate Detective*") {
       $h = [IntPtr][int64]$parts[0]
       [SpektraCap]::SetWindowPos($h, [IntPtr]::Zero, 60, 40, $WIDTH, $HEIGHT, 0x0040) | Out-Null
-      [SpektraCap]::Focus($h) | Out-Null
       Start-Sleep -Seconds 3
       return $h
     }
@@ -292,14 +304,15 @@ $cmpB    = Join-Path $mp3  "01 - Ascent.mp3"
 # verdicts it already knows and analyses nothing by itself, so with a cold cache
 # its grid comes out empty. A Duplicate Detective scan writes bandwidth and
 # integrity results into the same store, so this one throwaway pass is enough.
-# Since 0.20.0 the MSI installs spektra-cli beside the app, and it opens the
-# same cache (AuditCache.TryOpen with no path, in both), so a headless warm-up
-# is now possible; this stays on the GUI so a capture needs one binary, not two
-# that have to agree.
+# The store is the throwaway profile's, which is why every shot of a run shares
+# one profile. Since 0.20.0 the MSI installs spektra-cli beside the app, and it
+# opens the same cache (AuditCache.TryOpen with no path, in both), so a headless
+# warm-up in the same profile is possible; this stays on the GUI so a capture
+# needs one binary, not two that have to agree.
 if (Test-Wanted "folder-audit") {
   Write-Host "Warming the audit cache..." -ForegroundColor Cyan
   $warm = Start-Shot -SpektraArgs @("--dupes", "`"$Library`"") -SettleSeconds 50
-  Stop-Spektra
+  Stop-Started
 }
 
 Write-Host "Capturing..." -ForegroundColor Cyan
@@ -347,13 +360,12 @@ if (Test-Wanted "compare") {
   Save-Shot -Handle $s.Handle -Name "shot-compare.png"
 }
 
-Stop-Spektra
+Stop-Started
 Write-Host ""
 Write-Host "Wrote $($Shots.Count) PNG(s) to $OutDir" -ForegroundColor Green
 Write-Host "Now open them: check each is fully drawn and shows no username in any path." -ForegroundColor Yellow
 
 }
 finally {
-  Stop-Spektra
-  Restore-Settings
+  Stop-Started
 }
