@@ -44,10 +44,10 @@ for inspection.
 
 .PARAMETER Shots
 Which shots to take, named by their file name without the "shot-" prefix and
-the extension. Defaults to all four. Regenerating one stale shot is the usual
-reason to run this, and taking all four rewrites about 3 MB of PNG that nobody
-asked to change: a re-encode differs in bytes even where it matches in pixels,
-so the repo carries the churn either way.
+the extension. Defaults to all of them. Regenerating one stale shot is the
+usual reason to run this, and taking them all rewrites about 3 MB of PNG that
+nobody asked to change: a re-encode differs in bytes even where it matches in
+pixels, so the repo carries the churn either way.
 #>
 [CmdletBinding()]
 param(
@@ -56,8 +56,8 @@ param(
   [string]$OutDir,
   [string[]]$DiffPair,
   [string]$Profile,
-  [ValidateSet("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff")]
-  [string[]]$Shots = @("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff")
+  [ValidateSet("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff", "imposters")]
+  [string[]]$Shots = @("spectrogram", "folder-audit", "duplicates", "compare", "folder-diff", "imposters")
 )
 
 $ErrorActionPreference = "Stop"
@@ -128,12 +128,26 @@ New-Item -ItemType Directory -Force $settingsDir, (Join-Path $Profile "AppData\L
 # sized by its HEADER, not its values: "Dropouts" needs far more room than the 0
 # underneath it, and a header abbreviated to "D" is worse than a wider column.
 # File is 310 against a longest relative path of 41 characters.
+#
+# The Imposter Buster window is captured 2120 wide, about 1373 units of grid.
+# Grade is sized for the longest grade, "Same by fingerprint, but the openings
+# don't line up: ...", which draws about 619 units, and Quality for "full-band
+# lossless (flac)", about 149; each cell adds 24 of margin. Song fits "Bit Depth -
+# Meridian", the longest demo song, and Folder and Length their headers, which
+# keep about 35 units clear on the right. Note gets what is left, enough for its
+# header but not the roughly 300 its text needs: the grades come first. Verdict,
+# File and Size keep their defaults, past the right edge. The star column has no
+# entry: it sizes itself.
 $captureLayout = @{
   folderTreeWidth = 250
   folderColumnWidths = @{
     "File" = 310; "Bandwidth" = 96; "Cutoff kHz" = 98; "Codec" = 76
     "kbps" = 62; "Hz" = 56; "Length" = 72; "Errors" = 64
     "Dropouts" = 76; "Integrity" = 88
+  }
+  imposterColumnWidths = @{
+    "Song" = 160; "Folder" = 80; "Grade" = 646; "Match" = 90
+    "Note" = 78; "Length" = 82; "Quality" = 180
   }
 }
 
@@ -237,27 +251,30 @@ function Start-Shot {
   # No focus step: PrintWindow draws a window whether or not it is in front, and
   # shots taken with the window forced to the foreground matched shots taken
   # without it pixel for pixel, so nothing pulls Spektra over whatever else is open.
+  # Only the title bar can differ between runs: Windows draws it active or
+  # inactive by whether it let the new window take the foreground, which depends
+  # on what else is in use at the time. Check it with the rest of the shot.
   [SpektraCap]::SetWindowPos($h, [IntPtr]::Zero, 60, 40, $WIDTH, $HEIGHT, 0x0040) | Out-Null
   Start-Sleep -Seconds $SettleSeconds
   @{ Proc = $p; Handle = $h }
 }
 
-# The Duplicate Detective window is a SECOND top-level window of the same
-# process, and Process.MainWindowHandle only ever reports the first. Sizing
-# happens here too, so both shots of this window agree on the framing.
-function Get-DupesWindow {
-  param($Proc)
+# Duplicate Detective and Imposter Buster are each a SECOND top-level window of
+# the same process, and Process.MainWindowHandle only ever reports the first.
+# Sizing happens here too, so every shot of a tool window agrees on the framing.
+function Get-ToolWindow {
+  param($Proc, [string]$Title, [int]$Width = $WIDTH)
   foreach ($w in [SpektraCap]::WindowsOf($Proc.Id)) {
     $parts = $w.Split("|", 2)
     Write-Host "    window: $($parts[1])"
-    if ($parts[1] -like "*Duplicate Detective*") {
+    if ($parts[1] -like "*$Title*") {
       $h = [IntPtr][int64]$parts[0]
-      [SpektraCap]::SetWindowPos($h, [IntPtr]::Zero, 60, 40, $WIDTH, $HEIGHT, 0x0040) | Out-Null
+      [SpektraCap]::SetWindowPos($h, [IntPtr]::Zero, 60, 40, $Width, $HEIGHT, 0x0040) | Out-Null
       Start-Sleep -Seconds 3
       return $h
     }
   }
-  throw "Duplicate Detective window not found"
+  throw "$Title window not found"
 }
 
 function Save-Shot {
@@ -341,7 +358,7 @@ if (Test-Wanted "folder-audit") {
 #    wait is the scan itself.
 if (Test-Wanted "duplicates") {
   $s = Start-Shot -SpektraArgs @("--dupes", "`"$Library`"") -SettleSeconds 45
-  Save-Shot -Handle (Get-DupesWindow $s.Proc) -Name "shot-duplicates.png"
+  Save-Shot -Handle (Get-ToolWindow $s.Proc "Duplicate Detective") -Name "shot-duplicates.png"
 }
 
 # 4. Folder diff. Both scan roots AND the Only differences toggle ride in on
@@ -351,13 +368,26 @@ if (Test-Wanted "duplicates") {
 #    picture of a feature it describes in full.
 if (Test-Wanted "folder-diff") {
   $s = Start-Shot -SpektraArgs @("--diff", "`"$($DiffPair[0])`"", "`"$($DiffPair[1])`"") -SettleSeconds 40
-  Save-Shot -Handle (Get-DupesWindow $s.Proc) -Name "shot-folder-diff.png"
+  Save-Shot -Handle (Get-ToolWindow $s.Proc "Duplicate Detective") -Name "shot-folder-diff.png"
 }
 
 # 5. Compare. Fully described by the command line: align and mode both ride in.
 if (Test-Wanted "compare") {
   $s = Start-Shot -SpektraArgs @("--compare", "`"$cmpA`"", "`"$cmpB`"", "--auto", "--mode", "diff") -SettleSeconds 20
   Save-Shot -Handle $s.Handle -Name "shot-compare.png"
+}
+
+# 6. Imposter Buster. --imposters makes its first folder the reference and the
+#    rest the folders to check, and starts the scan, so the wait is the scan
+#    and the alignments it runs. Wider than the rest, because the grades are
+#    what this shot shows and the longest is 95 characters: at 1920 the grid
+#    could not hold every grade, the match and the quality whole. 2120 can, and
+#    keeps the README's scale near the other shots'. The note gets what is left.
+if (Test-Wanted "imposters") {
+  $impRoot = Join-Path (Split-Path $Library -Parent) "Imposter Demo"
+  $impArgs = @("--imposters") + (@("Rips", "Old", "New") | ForEach-Object { "`"$(Join-Path $impRoot $_)`"" })
+  $s = Start-Shot -SpektraArgs $impArgs -SettleSeconds 40
+  Save-Shot -Handle (Get-ToolWindow $s.Proc "Imposter Buster" -Width 2120) -Name "shot-imposters.png"
 }
 
 Stop-Started

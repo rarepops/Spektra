@@ -6,13 +6,15 @@ Builds the synthetic music library used for the README screenshots.
 Generates a small fake library whose audit verdicts are real. Nothing here is
 staged: the file that shows red is genuinely a transcode, the one that shows
 violet genuinely holds 44.1 kHz of content in a 96 kHz container. The point is
-that a screenshot of Spektra should be a screenshot of Spektra working.
+that a screenshot of Spektra should be a screenshot of Spektra working. Beside
+the library go a pair of folders for the folder diff and three for Imposter
+Buster, whose grades are just as real.
 
 The audio is never committed (a few hundred megabytes); this script is, so the
 set can be rebuilt whenever the UI changes. Requires ffmpeg, on PATH or in
 %LOCALAPPDATA%\Spektra\ffmpeg, exactly like tools/make-fixtures.ps1.
 
-Roughly 250 MB and about seven minutes, most of it evaluating the synthesis
+Roughly 250 MB and about eight minutes, most of it evaluating the synthesis
 expression.
 
 .PARAMETER OutRoot
@@ -172,6 +174,19 @@ if (-not (Test-Path $parallax)) {
     -ChordStep 7 -MelStep 5 -Rate 96000 -Seconds 60
 }
 
+# Another take of Ascent for the Imposter Buster demo: the same notes played 0.5% faster. A copy
+# of the same take, whatever comes before it, is all but identical by fingerprint, because the
+# fingerprint aligns on the music and ignores a lead-in, so it confirms. Synthesised afresh at the
+# same tempo, a take still read 0.935 against the original, over the 0.93 that confirms; 0.5%
+# faster reads about 0.86, the same song by fingerprint and no more.
+$take = Join-Path $src "ascent-take2.wav"
+if (-not (Test-Path $take)) {
+  Write-Host "  ascent, second take [75s]"
+  $a = $tracks | Where-Object { $_.Name -eq "ascent" }
+  New-Source -Path $take -Root $a.Root -Mel $a.Mel -ChordSecs ($a.Chord * 0.995) -MelSecs ($a.Melo * 0.995) `
+    -PercSecs ($a.Perc * 0.995) -ChordStep $a.CStep -MelStep $a.MStep -Seconds $a.Secs
+}
+
 # ------------------------------------------------------------------ albums ---
 
 # Kept short on purpose: every one of these prefixes the relative path in the
@@ -265,6 +280,80 @@ Get-ChildItem -LiteralPath $mp3A -Filter *.mp3 | Copy-Item -Destination $diffB
 Copy-Item (Join-Path $field "01 - Halcyon.flac") (Join-Path $diffA "05 - Extra.flac")
 Copy-Item (Join-Path $field "02 - Lantern.mp3") (Join-Path $diffB "05 - Bonus.mp3")
 
+# One name on both sides with two different songs behind it, for the Same name, different audio
+# list above the columns: the shape a mislabeled download, or a cover sold under the original's
+# name, takes. Made from sources the pair holds nowhere else, so neither half matches another file
+# and the columns and their counts stay as they were.
+& $ff -y -v error -i (S "ember") -c:a flac (Join-Path $diffA "06 - Encore.flac")
+& $ff -y -v error -i (S "drift") -b:a 320k (Join-Path $diffB "06 - Encore.mp3")
+
+# ------------------------------------------------------------ imposter demo --
+
+# Three folders for the Imposter Buster shot: Rips, the reference folder (someone's own rips), and
+# Old and New, two download folders checked against it. The track IDs only choose which reference
+# file a copy is compared with; every grade comes from the audio built here:
+#   Null Test - Ember: the Old copy carries the reference file's own Spotify ID and holds another
+#     song, Dither - Drift, so no copy is confirmed and the window names the song it holds.
+#   Bit Depth - Meridian: an AAC reference with two copies. Old's is a full-band FLAC paired by
+#     ISRC, confirmed and better than the reference, so it takes the star. New's is a radio edit,
+#     the same opening with 25 s cut from the middle: another length.
+#   Dither - Ascent: New's copy is the second take with a 6 s intro, so the openings do not line up
+#     while the fingerprints match.
+#   Dither - Drift and Bit Depth - Undertow: all clear.
+#   Null Test - Lantern has no copy, and Noise Floor - Halcyon in New names no reference file.
+# Kept outside the library for the reason the diff pair is. The IDs are fake and valid in shape: a
+# Spotify ID is 22 base62 characters, and an ISRC 12 characters starting ZZ, which names no country.
+$impRoot = Join-Path $OutRoot "Imposter Demo"
+$rips = Join-Path $impRoot "Rips"
+$old  = Join-Path $impRoot "Old"
+$new  = Join-Path $impRoot "New"
+$rips, $old, $new | ForEach-Object { New-Item -ItemType Directory -Force $_ | Out-Null }
+
+# Encodes one track, tagged as TrackIds.FromTags reads it. MP4 keeps a tag it has no atom for only
+# under use_metadata_tags. AAC and MP3 at 192k, because their cutoffs read as honest lossy files
+# ("aac cut at 19.3 kHz"): from 256k up, ffmpeg's AAC reads full-band, and a 320k MP3's 20 kHz wall
+# gets the long high-wall wording.
+function Out-Track {
+  param([string]$Source, [string]$Path, [string]$SpotId, [string]$Isrc)
+  $tags = @()
+  if ($SpotId) { $tags += "-metadata", "spotid=$SpotId" }
+  if ($Isrc) { $tags += "-metadata", "isrc=$Isrc" }
+  $codec = switch ([System.IO.Path]::GetExtension($Path)) {
+    ".flac" { @("-c:a", "flac") }
+    ".m4a"  { @("-c:a", "aac", "-b:a", "192k", "-movflags", "use_metadata_tags") }
+    ".mp3"  { @("-b:a", "192k") }
+  }
+  & $ff -y -v error -i $Source @tags @codec $Path
+  if ($LASTEXITCODE -ne 0) { throw "ffmpeg failed encoding $Path" }
+}
+
+# The radio edit: the first 40 s and the last 25 s, joined by a 1 s crossfade. 26 s short is past
+# the 15 s the duplicate scan compares lengths across, so the fingerprint stays out of it and the
+# opening and the length alone grade the edit.
+$edit = Join-Path $src "meridian-edit.wav"
+& $ff -y -v error -i (S "meridian") -filter_complex `
+  "[0:a]asplit[x][y];[x]atrim=end=40[a];[y]atrim=start=65,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=1[out]" `
+  -map "[out]" -c:a pcm_s16le $edit
+# The second take behind a 6 s intro, a quiet A fading in. 6 s is past the 2 s either way the
+# openings are aligned within, so they do not line up.
+$takeIntro = Join-Path $src "ascent-take2-intro.wav"
+& $ff -y -v error -f lavfi -i "aevalsrc=0.08*min(1\,t/4)*sin(2*PI*110*t)|0.08*min(1\,t/4)*sin(2*PI*110*t):s=44100:d=6" `
+  -i $take -filter_complex "[0:a][1:a]concat=n=2:v=0:a=1[out]" -map "[out]" -c:a pcm_s16le $takeIntro
+
+Out-Track (S "ember")    (Join-Path $rips "Null Test - Ember.m4a") -SpotId "0SpektraDemoTrack00001"
+Out-Track (S "drift")    (Join-Path $old  "Null Test - Ember.flac") -SpotId "0SpektraDemoTrack00001"
+Out-Track (S "meridian") (Join-Path $rips "Bit Depth - Meridian.m4a") -SpotId "0SpektraDemoTrack00002" -Isrc "ZZSPK2600102"
+Out-Track (S "meridian") (Join-Path $old  "Bit Depth - Meridian.flac") -Isrc "ZZSPK2600102"
+Out-Track $edit          (Join-Path $new  "Bit Depth - Meridian.mp3")
+Out-Track (S "ascent")   (Join-Path $rips "Dither - Ascent.flac")
+Out-Track $takeIntro     (Join-Path $new  "Dither - Ascent.mp3")
+Out-Track (S "drift")    (Join-Path $rips "Dither - Drift.flac")
+Out-Track (S "drift")    (Join-Path $old  "Dither - Drift.mp3")
+Out-Track (S "undertow") (Join-Path $rips "Bit Depth - Undertow.m4a")
+Out-Track (S "undertow") (Join-Path $new  "Bit Depth - Undertow.flac")
+Out-Track (S "lantern")  (Join-Path $rips "Null Test - Lantern.flac")
+Out-Track (S "halcyon")  (Join-Path $new  "Noise Floor - Halcyon.mp3")
+
 if (-not $KeepSources) { Remove-Item -Recurse -Force $src }
 
 $size = (Get-ChildItem $lib -Recurse -File | Measure-Object -Property Length -Sum).Sum
@@ -273,5 +362,7 @@ Write-Host "Library at $lib ($([math]::Round($size / 1MB)) MB)" -ForegroundColor
 Get-ChildItem $lib | Select-Object -ExpandProperty Name
 Write-Host ""
 Write-Host "Diff pair at $diffRoot" -ForegroundColor Green
+Write-Host "Imposter Buster folders at $impRoot" -ForegroundColor Green
 Write-Host ""
 Write-Host "Verify before capturing:  spektra-cli audit `"$lib`"" -ForegroundColor Yellow
+Write-Host "                          spektra-cli imposters --reference `"$rips`" `"$old`" `"$new`"" -ForegroundColor Yellow
