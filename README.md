@@ -92,6 +92,8 @@ Spektra never modifies your audio files. Every view is read-only and every resul
 
 Spektra only reads. It never renames, moves, deletes or rewrites a file, and every window that lists your library is view-only.
 
+Spektra also collects nothing and sends nothing about you or your files anywhere: the few connections the desktop app can make, each only when you ask for it or switch it on, are listed in [PRIVACY.md](PRIVACY.md).
+
 The verdicts are evidence, not proof. A bandwidth verdict infers an encoder's low-pass from the spectrum, and an honest recording with nothing up high (a dark master, an old tape source, a spoken-word transfer) can look much like a transcode. Duplicate matching is acoustic, so two different masters of one song may not pair, and a tie stars more than one copy rather than guessing a winner. Read the reason a row gives you before acting on it, and keep a backup before deleting anything on the strength of any tool's verdict, this one included.
 
 As the [licence](LICENSE.md) says, the software comes as is, with no warranty of any kind, and the author is not liable for any damages arising from its use, lost or deleted files included.
