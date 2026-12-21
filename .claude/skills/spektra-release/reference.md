@@ -52,7 +52,7 @@ A run recovered by hand stays red, and so does the README's `Release build` badg
 
 `Publish to npm` failed and the GitHub release exists. The run kept the exact tarballs it packed (`Upload npm packages` runs even after a failed publish), and those, not a fresh build, are what gets published by hand.
 
-1. Why it failed: `gh run view <run-id> --log-failed`. A 403 or 404 from CI means that package's trusted publisher on npmjs.com is missing or wrong, which the maintainer fixes first. "npm accepted ... and is still not serving it" is not fixed by publishing again: `packaging/npm/PUBLISHING.md` describes the new-package-name route, and taking it is the maintainer's decision.
+1. Why it failed: `gh run view <run-id> --log-failed`. A 403 or 404 from CI means that package's trusted publisher on npmjs.com is missing or wrong, which the maintainer fixes first. "npm accepted ... and has not served it after N seconds" can be npm being slow: look at step 2 first, because the package may have appeared since, as 0.27.2's did, and then only the packages after it are missing. If it never appears, publishing it again does not help: `packaging/npm/PUBLISHING.md` describes the new-package-name route, and taking it is the maintainer's decision.
 2. What landed. A package that has the version prints its integrity; one that does not answers with an `E404` error (`No match found for version X.Y.Z`) and an empty integrity:
 
 ```bash

@@ -187,12 +187,9 @@ does not guarantee a byte-identical tarball across npm versions, so this can
 also mean "same files, different packer": compare the file lists before
 concluding the code differs.
 
-**"npm accepted X and is still not serving it."** The read-back after each
-publish. npm took the tarball, answered `+ name@version`, and the registry
-serves nothing for it. The version is now unpublishable (403, versions are
-immutable) and uninstallable (404) at the same time, and no client-side
-command repairs it: a later version publishes just as successfully and is
-swallowed just as completely, which is what 0.24.3 proved after 0.24.1.
+**"npm accepted X and has not served it after N seconds."** The read-back after each publish: npm took the tarball and answered `+ name@version`, and the registry served nothing for it while `publish.mjs` waited. First check whether it has appeared since, with `npm view <name> version`. The fourth package of 0.27.2 did, minutes after the release job had given up on it. Then nothing is wrong with it, and only the packages after it are missing: the run kept their tarballs, and those are what gets published by hand.
+
+If it never appears, the version is unpublishable (403, versions are immutable) and uninstallable (404) at the same time, and no client-side command repairs it: a later version publishes just as successfully and is swallowed just as completely, which is what 0.24.3 proved after 0.24.1.
 
 Publish that platform binary under a **new package name**: change `pkg` and
 `dir` for that target in `lib/targets.mjs` and the entry in the shim's
