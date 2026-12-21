@@ -12,7 +12,7 @@ The npm package holds the same self-contained binaries as the zips, one per plat
 
 - `report`, `check`, `audit` and `loudness` take either one **folder**, which recurses into every audio file beneath it (flac/mp3/wav/ogg/opus/m4a/aac/wma/ape/wv/aiff/aif/alac), or one or more individual files. A path that does not exist, or a folder given together with other paths, exits `2` before anything is analyzed, so a mistyped path cannot pass for a clean run.
 - Folders are analyzed in parallel using about 80% of the CPU cores; cap the workers with `--jobs N` (or `-j N`). Output order always matches input order.
-- **Exit codes:** `0` clean, `1` findings, `2` setup errors (e.g. ffmpeg missing, a path that does not exist, a folder given together with other paths). Findings per command: `report`/`scan` anything lossy, upsampled, or mixed, or a file that could not be read, `check` corruption, `audit` real problems only (a transcode, a lossy file under a lossless name, an upsample, corruption, or an unreadable file; an honest lossy file is not a problem), `dupes` one or more duplicate groups found, `imposters` a checked copy not confirmed as the reference recording, `diff` the files differ. `manifest` and `inventory` make no judgement and so never report findings: they exit `0` whatever they list. Requires ffmpeg + ffprobe on `PATH` (except `manifest`, which never decodes and needs neither).
+- **Exit codes:** `0` clean, `1` findings, `2` setup errors (e.g. ffmpeg missing, a path that does not exist, a folder given together with other paths). Findings per command: `report`/`scan` anything lossy, upsampled, or mixed, or a file that could not be read, `check` corruption, `audit` real problems only (a transcode, a lossy file under a lossless name, an upsample, corruption, or an unreadable file; an honest lossy file is not a problem), `dupes` one or more duplicate groups found, `imposters` a checked copy not confirmed as the reference recording, `loudness` a file that could not be measured, `diff` the files differ. `manifest` and `inventory` make no judgement and so never report findings: they exit `0` whatever they list. Requires ffmpeg + ffprobe on `PATH` (except `manifest`, which never decodes and needs neither).
 
 ## report: bandwidth verdict per file
 
@@ -39,7 +39,7 @@ Possible verdicts: **Lossless** (full-band), **Suspicious** (a rolloff that coul
       [UPSAMPLE] 22.0k  HiRes/03 Fake96k.flac
       [SUSPECT ] 19.2k  Album/04 OldMaster.flac
     ...
-    1247 files: 1180 lossless, 12 suspect, 31 likely lossy, 4 upsampled, 18 unknown, 2 errors.
+    1247 files: 1180 lossless, 12 suspect, 31 likely lossy, 4 upsampled, 0 mixed, 18 unknown, 2 errors.
 
 `scan` takes exactly one folder: no argument, two or more, a path that does not exist, or a file all exit `2`. A file that could not be read prints as `[ERROR   ]`, counts under `errors`, and makes the run exit `1`.
 
@@ -68,7 +68,7 @@ A lossy file under a lossless name is a problem whatever its bandwidth verdict. 
 
 When the argument is a folder, the `File` column holds each file's path relative to it (nested rows read `Album/CD2/03.flac`), in text, CSV, and JSON output alike; explicit file arguments keep the bare name.
 
-Audit results are cached per file in `%APPDATA%\Spektra\audit-cache.db` (keyed by size and modified time), so repeat runs of the same library only analyze new or changed files. Pass `--fresh` to ignore the cache and re-analyze everything; results are written back either way. The cache is disposable: deleting the file just means the next audit starts cold. The `audit` command analyzes immediately and in full, while the desktop app's folder tab is the fine-grained counterpart (browse, pick which files to check, then analyze); both share this same on-disk cache, so a file analyzed in one is already cached for the other.
+Audit results are cached per file in `%APPDATA%\Spektra\audit-cache.db` on Windows, in `~/.config/Spektra` on Linux (`$XDG_CONFIG_HOME/Spektra` if you set it) and in `~/Library/Application Support/Spektra` on macOS, keyed by size and modified time, so repeat runs of the same library only analyze new or changed files. Pass `--fresh` to ignore the cache and re-analyze everything; results are written back either way. The cache is disposable: deleting the file just means the next audit starts cold. The `audit` command analyzes immediately and in full, while the desktop app's folder tab is the fine-grained counterpart (browse, pick which files to check, then analyze); both share this same on-disk cache, so a file analyzed in one is already cached for the other.
 
 Add --html report.html to also write the audit as a self-contained dark HTML page (sortable table; a lossy codec under a lossless name shows red in the Codec column).
 
@@ -79,7 +79,6 @@ Add --html report.html to also write the audit as a self-contained dark HTML pag
       * /music/Album/01 Song Title.flac  [flac · Lossless · Ok] sameness 1.00
         /music/Downloads/song title (v2).mp3  [mp3 · Lossy 16.0k · Ok] sameness 0.97  found by audio
         quality High: winner is full-band lossless (flac), runner-up is mp3 cut at 16.0 kHz
-
     1 group(s) · 2 files · reclaimable 3.2 MB · 214 scanned
 
 Matches audio fingerprints across every folder given on the command line, so duplicates are found by what they sound like rather than by filename, tags, or folder layout; a renamed, retagged, or relocated copy still matches (`found by audio` marks a member whose name doesn't share any word with the group's label). Give two or more folders to also catch duplicates that live in separate libraries, e.g. `spektra-cli dupes Music Downloads`.
@@ -90,17 +89,17 @@ Files too short to fingerprint reliably, or that cannot be read, are listed as n
 
       ! not analyzed: /music/Jingles/station-id.wav (shorter than 20 s)
 
-With `--json` or `--csv` the rows are the grouped files only, so those files cannot appear in them. One line on stderr counts them instead (stdout and the exit code carry no sign of it), and a run without the flag lists which:
+With `--json` or `--csv` the rows are the grouped files only, so those files cannot appear in them. One line on stderr counts them instead (stdout and the exit code carry no sign of it), and a run without `--json` or `--csv` lists which:
 
     spektra-cli dupes: 1 file(s) were not analyzed and could not be matched (shorter than 20 s, or unreadable); run without --json or --csv to list them.
 
 **Stated limits, by design:** candidates must land within 15 seconds of each other's decoded duration, so a radio edit will not pair with the extended mix; files under 20 seconds are excluded outright, since that is too little audio to fingerprint with confidence; the aligned match must cover most of the shorter file, so two tracks that merely share a section (a sample, a common intro or beat) do not pair; and matching is on audio content, not intent, so a remix, live version, or edit of a song is a different recording and will not group with the original even though a person would call them "the same song." Two copies sourced from noticeably different masters (say, a streaming rip and a differently mastered release of the same track) may also fail to pair: the fingerprint judges them different audio, which errs on the safe side.
 
-`dupes` rides the same on-disk cache as `audit` (`%APPDATA%\Spektra\audit-cache.db`, keyed by size and modified time), so a file already audited or duped once is not re-decoded for the other command. Fingerprints re-extract automatically whenever `FingerprintVersion` bumps, independent of the bandwidth/integrity cache, so an algorithm change never mixes old and new fingerprints. Pass `--fresh` to ignore the cache and re-analyze everything. `dupes` is view-only: it never renames, moves, or deletes a file, no matter which copy wins.
+`dupes` rides the same cache as `audit`, so a file already audited or duped once is not re-decoded for the other command. Fingerprints re-extract automatically whenever `FingerprintVersion` bumps, independent of the bandwidth/integrity cache, so an algorithm change never mixes old and new fingerprints. Pass `--fresh` to ignore the cache and re-analyze everything. `dupes` is view-only: it never renames, moves, or deletes a file, no matter which copy wins.
 
 Add --html report.html to also write the groups as a self-contained dark HTML page (collapsible groups, winners starred).
 
-**Exit codes:** `0` no duplicate groups found, `1` one or more duplicate groups found, `2` usage or environment error (no folder given, or an argument is not an existing directory).
+**Exit codes:** `0` no duplicate groups found, `1` one or more duplicate groups found, `2` usage or environment error (no folder given, an argument that is not an existing directory, or an ffmpeg that cannot start).
 
 ### dupes --diff: what differs between two folders
 
@@ -129,7 +128,7 @@ With `--json` or `--csv` the report is one row per pair or file, in the same ord
 
 Add `--playlist out.m3u8` to also write the pairs to listen to first as an `.m3u8` playlist (UTF-8 without a byte-order mark) for your own player, in the order shown: each pair's copy from the first folder, then its copy from the second, so the two play back to back. `--html` is refused with `--diff` (use `--json`, `--csv` or `--playlist`), and `--diff` needs two or more folders. A note on the name: the top-level `spektra-cli --diff` is the two-file `diff` command; here `--diff` is an option after `dupes`.
 
-**Exit codes:** `0` nothing differs (files that could not be analyzed do not count on their own), `1` at least one suspect pair, weak match, or file only one folder holds, `2` usage or environment error (fewer than two folders, a folder that does not exist, `--html` with `--diff`, a playlist that cannot be written, or labels that could not be checked).
+**Exit codes:** `0` nothing differs (files that could not be analyzed do not count on their own), `1` at least one suspect pair, weak match, or file only one folder holds, `2` usage or environment error (fewer than two folders, a folder that does not exist, `--html` with `--diff`, a playlist that cannot be written, labels that could not be checked, or an ffmpeg that cannot start).
 
 ## imposters: check copies against a trusted folder
 
@@ -173,9 +172,9 @@ With `--json` or `--csv` the report is one row per file, its `Kind` one of `refe
 
 Add `--playlist out.m3u8` to also write the copies to listen to as an `.m3u8` playlist (UTF-8 without a byte-order mark) for your own player, in the order shown: for each song with a copy that is not confirmed, its copies that are not confirmed, then its reference file, so your player walks a song's copies and then the recording they should be. A copy holding the same audio as one already listed for its song is left out, and the paths are absolute.
 
-`imposters` rides the same cache as `audit` and `dupes` (`%APPDATA%\Spektra\audit-cache.db`), so a file already analyzed is not decoded again, and each file's track IDs are read from its tags once and kept in the same cache; `--fresh` re-analyzes everything and reads every file's tags again, and the grades themselves are worked out on every run. It is view-only: it never changes, renames, moves or deletes a file, whichever copy wins.
+`imposters` rides the same cache as `audit` and `dupes`, so a file already analyzed is not decoded again, and each file's track IDs are read from its tags once and kept in the same cache; `--fresh` re-analyzes everything and reads every file's tags again, and the grades themselves are worked out on every run. It is view-only: it never changes, renames, moves or deletes a file, whichever copy wins.
 
-**Exit codes:** `0` every checked copy is confirmed as the reference recording (files with no reference, and reference files with no copy, do not count), `1` at least one checked copy is not confirmed, `2` usage or environment error (no `--reference`, no folder to check, a folder that does not exist, the reference folder also given as a folder to check, a playlist that cannot be written, or copies that could not be checked).
+**Exit codes:** `0` every checked copy is confirmed as the reference recording (files with no reference, and reference files with no copy, do not count), `1` at least one checked copy is not confirmed, `2` usage or environment error (no `--reference`, no folder to check, a folder that does not exist, the reference folder also given as a folder to check, a playlist that cannot be written, copies that could not be checked, or an ffmpeg that cannot start).
 
 ## manifest: list everything, decode nothing
 
@@ -271,7 +270,7 @@ Renders the whole file's spectrogram headlessly: one pixel per analysis cell, lo
 
 ### Custom palettes
 
-Drop JSON files in `%APPDATA%\Spektra\palettes` (per-user, always writable) or in a `palettes` folder next to the executable (portable installs, shipped presets) and both the desktop app (Preferences) and `--palette <name>` pick them up; on a name collision the user folder wins. Anchors are either hex colors spread evenly across the display range:
+Drop JSON files in `%APPDATA%\Spektra\palettes` (per-user, always writable; on Linux and macOS, a `palettes` folder beside the audit cache) or in a `palettes` folder next to the executable (portable installs, shipped presets) and both the desktop app (Preferences) and `--palette <name>` pick them up; on a name collision the user folder wins. Anchors are either hex colors spread evenly across the display range:
 
     { "name": "Nightfall", "anchors": ["#000000", "#3D2E6B", "#F5B7A5"] }
 

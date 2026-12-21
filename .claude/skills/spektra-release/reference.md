@@ -35,7 +35,7 @@ When two versions are ready at once (say a patch, with the next minor already co
 
 `gh workflow run release.yml --ref dev` builds everything a tag would, stamped `0.0.0-dev` unless `-f version=...` says otherwise, but skips the validation, the GitHub release and the npm publish, and uploads the artifacts and the packed npm tarballs for inspection instead. It runs what is on `origin/dev`, so the workflow and packaging changes must be pushed there first, and that push needs the maintainer's go-ahead like any other. The run itself publishes nothing, but it is still an action on the public repository, so ask before starting it too.
 
-Find it with `gh run list --workflow release.yml --limit 1`, watch it with `gh run watch <run-id> --exit-status`, and fetch its output with `gh run download <run-id> --dir <scratch>/dry-run` (one folder per artifact). It passes when the run is green, the `spektra-<version>` artifact holds the eight files step 8 lists (named for the dry-run version), and `spektra-npm-<version>` holds five `.tgz` files and an `INTEGRITY.txt` of five lines.
+Find it with `gh run list --workflow release.yml --limit 1`, watch it with `gh run watch <run-id> --exit-status`, and fetch its output with `gh run download <run-id> --dir <scratch>/dry-run` (one folder per artifact). It passes when the run is green with its three `try` jobs (`linux-x64`, `osx-x64` and `osx-arm64`, which start the CLI it built where it will be used), the `spektra-<version>` artifact holds the eight files step 8 lists (named for the dry-run version), and `spektra-npm-<version>` holds five `.tgz` files and an `INTEGRITY.txt` of five lines.
 
 ## When the release run fails
 

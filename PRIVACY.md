@@ -2,7 +2,7 @@
 
 Spektra collects nothing and sends nothing about you or your files: no telemetry, no analytics, no crash reporting, no accounts and no tracking.
 
-Last updated: 2026-11-26
+Last updated: 2026-12-22
 
 This covers the desktop app, the command-line tool (`spektra-cli`), its npm package and the optional Claude Code plugin. The desktop app connects to the internet in exactly three cases, each only when you ask for it or switch it on, and the command-line tool never connects at all.
 
@@ -35,7 +35,7 @@ Exports (CSV, JSON, HTML reports, playlists, images) go only where you save them
 
 ## The command-line tool and npm
 
-`spektra-cli` makes no network connection at all: it has no update check and no downloader. It never downloads ffmpeg and uses one already on your computer: one beside it, the one the desktop app downloaded, or one on your `PATH`. Its reports go to your terminal, or wherever you send them. It shares the analysis cache with the app, kept in a `Spektra` folder in your per-user application data folder (`%APPDATA%\Spektra` on Windows, the equivalent folder on Linux and macOS).
+`spektra-cli` makes no network connection at all: it has no update check and no downloader. It never downloads ffmpeg and uses one already on your computer: one beside it, the one the desktop app downloaded, or one on your `PATH`. Its reports go to your terminal, or wherever you send them. It shares the analysis cache with the app, kept in `%APPDATA%\Spektra` on Windows, `~/.config/Spektra` on Linux and `~/Library/Application Support/Spektra` on macOS.
 
 The npm package (`spektra-cli`) runs no install script, and its launcher makes no network request: it only starts the binary for your platform. npm itself downloads the package from the npm registry when you install it, which is npm's business.
 
@@ -47,8 +47,9 @@ The optional `spektra-cli` plugin for Claude Code only teaches Claude Code how t
 
 - The Windows uninstaller always removes the downloaded ffmpeg.
 - It removes your settings, palettes and analysis cache (the whole `%APPDATA%\Spektra` folder) only if you tick **Also remove settings, palettes, and the analysis cache** while uninstalling. Both removals are for the Windows account that runs the uninstall.
-- Anything it leaves, such as the crash log, you can remove by hand: close Spektra and delete `%APPDATA%\Spektra` and `%LOCALAPPDATA%\Spektra` (on Linux and macOS, the `Spektra` folder in your per-user application data folder). The portable zip and the npm package leave these folders in place when you remove them, so that is how to clear their data too.
+- Anything it leaves, such as the crash log, you can remove by hand: close Spektra and delete `%APPDATA%\Spektra` and `%LOCALAPPDATA%\Spektra` (on Linux `~/.config/Spektra`, on macOS `~/Library/Application Support/Spektra`). The portable zip and the npm package leave these folders in place when you remove them, so that is how to clear their data too.
 - The uninstaller does not remove the leftovers of installing ffmpeg in your temp folder (`spektra-ffmpeg.zip` and `spektra-ffmpeg-extract` in `%TEMP%`): you can delete them by hand.
+- Before 0.27.3 the command-line tool on Linux, when `~/.config` did not exist, put its cache in a `Spektra` folder inside whatever folder it was run from. Such a folder holds only that cache, and you can delete it.
 - The analysis cache is safe to delete at any time: Spektra just analyzes your files again.
 
 ## GDPR
