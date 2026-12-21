@@ -12,7 +12,7 @@ Thanks for your interest in Spektra. Bug reports, feature ideas, and pull reques
 
 Prerequisites:
 
-- [.NET SDK 10](https://dotnet.microsoft.com/) (the exact version is pinned in `global.json`).
+- [.NET SDK 11](https://dotnet.microsoft.com/) (the exact version is pinned in `global.json`).
 - [ffmpeg + ffprobe](https://ffmpeg.org/) on `PATH`. They decode audio at runtime and are needed by the tests, which analyze small committed fixtures.
 
 Clone, build, and test:

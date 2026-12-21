@@ -1,6 +1,6 @@
 # Spektra
 
-Spektra is a desktop audio spectrum analyzer (C#, .NET 10, Avalonia) with a cross-platform command-line tool, `spektra-cli`: it shows a file's spectrogram, gives an "is this really lossless?" verdict, checks integrity and finds duplicates. The repository is public and source-available (`LICENSE.md`).
+Spektra is a desktop audio spectrum analyzer (C#, .NET 11, Avalonia) with a cross-platform command-line tool, `spektra-cli`: it shows a file's spectrogram, gives an "is this really lossless?" verdict, checks integrity and finds duplicates. The repository is public and source-available (`LICENSE.md`).
 
 ## Layout
 
