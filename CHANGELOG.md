@@ -4,6 +4,19 @@ All notable changes to Spektra are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.3] - 2026-12-22
+
+### Changed
+- `spektra-cli diff` counts everything when the two files have different sample rates. Its `Spectral` line (`MeanAbsDb`, `RmsDb`, `MaxAbsDb` and `WithinTolerancePct` in `--csv`) compared only the range both files can hold, so a 192 kHz file and a 48 kHz copy of it looked closer than they are; it now covers the higher rate's whole range. SAME or DIFFERS, and so the exit code, is decided as before, and nothing changes for two files with the same rate.
+- The guides, the privacy policy and the npm page are corrected where they no longer matched the tools. Among others, the GUI guide named the wrong program for `spektra-cli audit` and `spektra-cli manifest`, the npm page did not mention `imposters`, and the README's command for checking a download now works when you downloaded only one of the files.
+
+### Fixed
+- `Compare…` shows both files in full when their sample rates differ ([#30](https://github.com/rarepops/Spektra/issues/30)). The two spectrograms share one frequency scale, and it stopped at the lower file's limit: next to a 48 kHz MP3, a 192 kHz FLAC was cut off at 24 kHz and looked like a 48 kHz file itself. The scale now runs up to the higher limit and the other file is blank above its own. `Diff` left that part out too, and now shows what only one of the files holds up there. When a difference cannot be worked out, the status bar says why; the view used to stay black, which there means identical.
+- Spektra says so when ffmpeg or ffprobe cannot start, for example because an antivirus blocks it or the computer is out of memory. A tab used to hang on `Reading metadata…` or `Analyzing…`, and a folder analysis or a command broke off. A tab now shows the reason, a folder analysis and `audit` give the file an error row and carry on, and Duplicate Detective, Imposter Buster, `dupes` and `imposters` stop and say why (exit code `2`), because a library that was never read would look free of duplicates. The app never takes a failed start for damage to the file.
+- On Linux, the command-line tool keeps its cache in your own folder on a machine where `~/.config` does not exist yet, such as a container, a server or a new account. It used to create a `Spektra` folder in whatever folder it was run from, start over with an empty cache when run from another one, and even look there for an ffmpeg to run. You can delete such a folder: it holds only that cache.
+- `sha256sum -c SHA256SUMS.txt` works on Linux. The list published with every release so far had Windows line endings, so the check looked for files that do not exist.
+- The npm package is current again. 0.27.2 never fully reached npm: the registry took longer to show one of its packages than the release waited, and the release stopped before the last one. It now waits up to half an hour for each. `npm install -g spektra-cli` kept installing 0.27.1 in the meantime.
+
 ## [0.27.2] - 2026-12-21
 
 ### Added
@@ -587,7 +600,8 @@ at all; `npm install -g spektra-cli` gives you 0.24.3 or later.
 - Streaming spectrogram engine (Hann window, FFT power spectrum, peak-hold
   aggregation) with a magma colormap.
 
-[Unreleased]: https://github.com/rarepops/Spektra/compare/v0.27.2...HEAD
+[Unreleased]: https://github.com/rarepops/Spektra/compare/v0.27.3...HEAD
+[0.27.3]: https://github.com/rarepops/Spektra/releases/tag/v0.27.3
 [0.27.2]: https://github.com/rarepops/Spektra/releases/tag/v0.27.2
 [0.27.1]: https://github.com/rarepops/Spektra/releases/tag/v0.27.1
 [0.27.0]: https://github.com/rarepops/Spektra/releases/tag/v0.27.0
