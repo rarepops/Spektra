@@ -152,26 +152,18 @@ public sealed class CompareSurface : Control
         var srA = _vm.A.Metadata?.SampleRate ?? 0;
         var srB = _vm.B.Metadata?.SampleRate ?? 0;
         var durA = _vm.A.Metadata?.Duration.TotalSeconds ?? 0;
-        // Shared frequency axis: both panes (and the diff) are plotted against a
-        // common Nyquist (the lower of the two sample rates), so a given Hz sits
-        // at the same pixel height everywhere and toggling A/B never shifts a
-        // feature vertically. A higher-rate pane is clipped to that ceiling; when
-        // only one file is loaded we fall back to whichever rate is present.
-        var commonRate = srA > 0 && srB > 0 ? Math.Min(srA, srB) : Math.Max(srA, srB);
-        var rulerAxis = new FreqAxis(vp.F0, vp.F1, _display.LogFrequency, commonRate / 2.0);
-        // Map the shared-axis [F0,F1] window into a single pane's own bins.
-        FreqAxis PaneAxis(int sr)
-        {
-            var f0 = sr > 0 ? vp.F0 * commonRate / sr : vp.F0;
-            var f1 = sr > 0 ? vp.F1 * commonRate / sr : vp.F1;
-            return new FreqAxis(f0, f1, _display.LogFrequency, sr / 2.0);
-        }
+        // Shared frequency axis: both panes (and the diff) are plotted against the
+        // higher of the two sample rates, so a given Hz sits at the same pixel
+        // height everywhere, toggling A/B never shifts a feature vertically, and
+        // neither file is cut off. A lower-rate pane stays blank above its own
+        // Nyquist; when only one file is loaded its rate is the axis.
+        var shared = FreqAxis.Shared(srA, srB, vp.F0, vp.F1, _display.LogFrequency);
 
         switch (_vm.Mode)
         {
             case CompareMode.A:
-                _a.DrawInto(ctx, plot, vp.T0, vp.T1, vp.T0, vp.T1, PaneAxis(srA));
-                SpectrogramDraw.FrequencyRuler(ctx, plot, rulerAxis);
+                _a.DrawInto(ctx, plot, vp.T0, vp.T1, vp.T0, vp.T1, shared.ForRate(srA));
+                SpectrogramDraw.FrequencyRuler(ctx, plot, shared);
                 SpectrogramDraw.TimeRuler(ctx, plot, durA, vp.T0, vp.T1);
                 SpectrogramDraw.Legend(ctx, plot, _display);
                 DrawPaneError(ctx, plot, _vm.A);
@@ -179,8 +171,8 @@ public sealed class CompareSurface : Control
             case CompareMode.B:
                 {
                     var (b0, b1) = BPaneRange(vp.T0, vp.T1);
-                    _b.DrawInto(ctx, plot, b0, b1, vp.T0, vp.T1, PaneAxis(srB));
-                    SpectrogramDraw.FrequencyRuler(ctx, plot, rulerAxis);
+                    _b.DrawInto(ctx, plot, b0, b1, vp.T0, vp.T1, shared.ForRate(srB));
+                    SpectrogramDraw.FrequencyRuler(ctx, plot, shared);
                     SpectrogramDraw.TimeRuler(ctx, plot, durA, vp.T0, vp.T1);
                     SpectrogramDraw.Legend(ctx, plot, _display);
                     DrawPaneError(ctx, plot, _vm.B);
@@ -195,11 +187,11 @@ public sealed class CompareSurface : Control
                     var half = (plot.Height - gap) / 2;
                     var top = new Rect(plot.X, plot.Y, plot.Width, half);
                     var bot = new Rect(plot.X, plot.Y + half + gap, plot.Width, half);
-                    _a.DrawInto(ctx, top, vp.T0, vp.T1, vp.T0, vp.T1, PaneAxis(srA));
+                    _a.DrawInto(ctx, top, vp.T0, vp.T1, vp.T0, vp.T1, shared.ForRate(srA));
                     var (b0, b1) = BPaneRange(vp.T0, vp.T1);
-                    _b.DrawInto(ctx, bot, b0, b1, vp.T0, vp.T1, PaneAxis(srB));
-                    SpectrogramDraw.FrequencyRuler(ctx, top, rulerAxis);
-                    SpectrogramDraw.FrequencyRuler(ctx, bot, rulerAxis);
+                    _b.DrawInto(ctx, bot, b0, b1, vp.T0, vp.T1, shared.ForRate(srB));
+                    SpectrogramDraw.FrequencyRuler(ctx, top, shared);
+                    SpectrogramDraw.FrequencyRuler(ctx, bot, shared);
                     SpectrogramDraw.TimeRuler(ctx, bot, durA, vp.T0, vp.T1); // one shared ruler under B
                     SpectrogramDraw.Legend(ctx, plot, _display);
                     SpectrogramDraw.Text(ctx, "A", top.X + 4, top.Y + 2);
@@ -329,10 +321,10 @@ public sealed class CompareSurface : Control
     {
         var srA = _vm!.A.Metadata?.SampleRate ?? 0;
         var srB = _vm.B.Metadata?.SampleRate ?? 0;
-        // Diff bins already span the common Nyquist (SpectralDiff resamples to the
-        // lower rate), so the ruler uses that same shared rate.
-        var commonRate = srA > 0 && srB > 0 ? Math.Min(srA, srB) : Math.Max(srA, srB);
-        var axis = new FreqAxis(vp.F0, vp.F1, _display.LogFrequency, commonRate / 2.0);
+        // Diff bins already span the higher rate's whole range (SpectralDiff
+        // resamples both files to it), so the bitmap and the ruler use the same
+        // axis the panes share.
+        var axis = FreqAxis.Shared(srA, srB, vp.F0, vp.F1, _display.LogFrequency);
         var durA = _vm.A.Metadata?.Duration.TotalSeconds ?? 0;
         if (_diff is not null && _vm.Diff is not null &&
             Math.Abs(_vm.DiffT0 - vp.T0) < 1e-9 && Math.Abs(_vm.DiffT1 - vp.T1) < 1e-9)

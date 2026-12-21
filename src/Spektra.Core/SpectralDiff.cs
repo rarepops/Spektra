@@ -1,9 +1,13 @@
 namespace Spektra.Core;
 
 /// Computes a signed dB difference (A − B) on a common analysis grid: both files
-/// decoded at the same sample rate (min of the two) with identical window/hop
-/// over the same span, B shifted by offsetSeconds. Same rate ⇒ same bins ⇒
-/// valid cell-by-cell subtraction; no per-bin resampling needed.
+/// decoded at the same sample rate (the higher of the two) with identical
+/// window/hop over the same span, B shifted by offsetSeconds. Same rate ⇒ same
+/// bins ⇒ valid cell-by-cell subtraction; no per-bin resampling needed.
+///
+/// The higher rate, because what only one file can hold is a difference too. At
+/// the lower one it was left out, and the Compare view painted it black, which
+/// there means identical.
 public sealed class SpectralDiff(FfmpegPaths ffmpeg)
 {
     public IReadOnlyList<float[]> Compute(
@@ -12,7 +16,7 @@ public sealed class SpectralDiff(FfmpegPaths ffmpeg)
         double startSeconds, double durationSeconds, double offsetSeconds,
         int targetColumns, int windowSize, WindowFunctionKind window, CancellationToken ct)
     {
-        var rate = Math.Min(metaA.SampleRate, metaB.SampleRate);
+        var rate = Math.Max(metaA.SampleRate, metaB.SampleRate);
         var spanSamples = (long)(durationSeconds * rate);
         var hop = (int)Math.Clamp(spanSamples / Math.Max(1, targetColumns), 64, 1024);
         var settings = new SpectrogramSettings(WindowSize: windowSize, MaxColumns: targetColumns, HopOverride: hop, Window: window);
@@ -42,7 +46,7 @@ public sealed class SpectralDiff(FfmpegPaths ffmpeg)
             Start: TimeSpan.FromSeconds(start), Duration: TimeSpan.FromSeconds(dur),
             Channel: channel, SampleRate: rate);
         // AnalyzeColumns estimates column count from meta.SampleRate; we decode at
-        // the common rate, so present metadata at that rate for a matching estimate.
+        // the higher rate, so present metadata at that rate for a matching estimate.
         var metaAtRate = meta with { SampleRate = rate };
         return [.. session.AnalyzeColumns(path, metaAtRate, settings, ct, opts)];
     }

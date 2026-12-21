@@ -249,6 +249,7 @@ Aligns the files automatically (cross-correlation, like the desktop app's Auto b
 
 - **SAME** means the null depth (how far the A minus B residual sits below the signal) reaches the threshold, 40 dB by default; tune it with `--threshold-db <N>`. Exit code `0` for SAME, `1` for DIFFERS.
 - Alignment is automatic; pin an exact offset instead with `--offset <ms>` (positive = B's content is later than A's, the same convention as the desktop app's Align box). A warning is printed when the alignment confidence is low, and a note when the files drift apart over time.
+- When the two files have different sample rates, the Spectral numbers cover the higher-rate file's whole range, so content only that file can hold counts as a difference. The null test, which decides SAME or DIFFERS, compares the range both files have.
 - `--json` / `--csv` emit one row: `FileA, FileB, OffsetMs, AlignConfidence, DriftMs, OverlapSeconds, MeanAbsDb, RmsDb, MaxAbsDb, WithinTolerancePct, ResidualRmsDb, ResidualPeakDb, NullDepthDb, ThresholdDb, Same` (camelCase keys in JSON).
 
 ```

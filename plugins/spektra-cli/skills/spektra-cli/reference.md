@@ -174,6 +174,7 @@ JSON (an array with one object): `fileA`, `fileB`, `offsetMs`, `alignConfidence`
 
 - `same` is true when `nullDepthDb` (how far the A minus B residual sits below the signal) reaches `thresholdDb`, or when the samples are identical (the text says `perfect null`). Exit 0 for SAME, 1 for DIFFERS.
 - The text form warns when `alignConfidence` is below 0.3 (the offset may be wrong) and notes when `driftMs` exceeds 20 (one offset cannot align the whole file). With a pinned `--offset`, `alignConfidence` is `null`.
+- When the two files have different sample rates, `meanAbsDb`, `rmsDb`, `maxAbsDb` and `withinTolerancePct` cover the higher-rate file's whole range, so content only that file can hold counts as a difference (releases before 0.27.3 left that range out). The null test behind `same` compares the range both files have.
 - DIFFERS does not mean a different recording: a lossy copy of the very same master differs too (a 128 kbps MP3 of a WAV comes out DIFFERS). `diff` answers "are these the same samples"; for "is this the same song", use `dupes`.
 
 ## loudness

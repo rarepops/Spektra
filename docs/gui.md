@@ -98,7 +98,7 @@ Analyze → Folder Manifest… opens a small read-only window that lists everyth
 
 ## Compare two encodes
 
-Open both files, then **File → Compare…** (or `spektra --compare A B`). The comparison tab stacks A over B on a shared time axis with synced zoom/pan.
+Open both files, then **File → Compare…** (or `spektra --compare A B`). The comparison tab stacks A over B on a shared time axis with synced zoom/pan. When the two have different sample rates, both (and the Diff view) are shown up to the higher one: the lower-rate file is blank above its own limit, and what only the other file holds up there shows in Diff as a difference.
 
 - **Align:** coarse/fine sliders or the ms box nudge B in time; **Auto** finds the offset by cross-correlation. Drift (clock-rate mismatch) is detected and flagged.
 - **Modes:** Both / A / B / Diff (hotkeys: `T` flips A/B, `D` shows the difference, `A` auto-aligns, `Esc` returns to Both). The Diff view renders A−B on a diverging blue-white-red scale; a transcode shows up as a solid red band above its cutoff.
