@@ -69,10 +69,10 @@ internal static partial class Program
         try { verdicts = LabelWithProgress(ffmpeg, result.Suspects, jobs); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Anything but a pure cancel (ffmpeg not starting, say) comes as an
-            // AggregateException; its base exception says what went wrong.
-            Console.Error.WriteLine(
-                $"spektra-cli dupes: could not check the labels: {ex.GetBaseException().Message}");
+            // Anything but a pure cancel comes as an AggregateException; its launch
+            // failure, or else its base exception, says what went wrong.
+            var why = AudioDecodeException.LaunchFailureIn(ex) ?? ex.GetBaseException();
+            Console.Error.WriteLine($"spektra-cli dupes: could not check the labels: {why.Message}");
             return 2;
         }
 

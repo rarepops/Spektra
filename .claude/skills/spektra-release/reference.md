@@ -35,7 +35,7 @@ When two versions are ready at once (say a patch, with the next minor already co
 
 `gh workflow run release.yml --ref dev` builds everything a tag would, stamped `0.0.0-dev` unless `-f version=...` says otherwise, but skips the validation, the GitHub release and the npm publish, and uploads the artifacts and the packed npm tarballs for inspection instead. It runs what is on `origin/dev`, so the workflow and packaging changes must be pushed there first, and that push needs the maintainer's go-ahead like any other. The run itself publishes nothing, but it is still an action on the public repository, so ask before starting it too.
 
-Find it with `gh run list --workflow release.yml --limit 1`, watch it with `gh run watch <run-id> --exit-status`, and fetch its output with `gh run download <run-id> --dir <scratch>/dry-run` (one folder per artifact). It passes when the run is green, the `spektra-<version>` artifact holds the eight files step 8 lists (named for the dry-run version), and `spektra-npm-<version>` holds five `.tgz` files and an `INTEGRITY.txt` of five lines.
+Find it with `gh run list --workflow release.yml --limit 1`, watch it with `gh run watch <run-id> --exit-status`, and fetch its output with `gh run download <run-id> --dir <scratch>/dry-run` (one folder per artifact). It passes when the run is green with its three `try` jobs (`linux-x64`, `osx-x64` and `osx-arm64`, which start the CLI it built where it will be used), the `spektra-<version>` artifact holds the eight files step 8 lists (named for the dry-run version), and `spektra-npm-<version>` holds five `.tgz` files and an `INTEGRITY.txt` of five lines.
 
 ## When the release run fails
 
@@ -52,7 +52,7 @@ A run recovered by hand stays red, and so does the README's `Release build` badg
 
 `Publish to npm` failed and the GitHub release exists. The run kept the exact tarballs it packed (`Upload npm packages` runs even after a failed publish), and those, not a fresh build, are what gets published by hand.
 
-1. Why it failed: `gh run view <run-id> --log-failed`. A 403 or 404 from CI means that package's trusted publisher on npmjs.com is missing or wrong, which the maintainer fixes first. "npm accepted ... and is still not serving it" is not fixed by publishing again: `packaging/npm/PUBLISHING.md` describes the new-package-name route, and taking it is the maintainer's decision.
+1. Why it failed: `gh run view <run-id> --log-failed`. A 403 or 404 from CI means that package's trusted publisher on npmjs.com is missing or wrong, which the maintainer fixes first. "npm accepted ... and has not served it after N seconds" can be npm being slow: look at step 2 first, because the package may have appeared since, as 0.27.2's did, and then only the packages after it are missing. If it never appears, publishing it again does not help: `packaging/npm/PUBLISHING.md` describes the new-package-name route, and taking it is the maintainer's decision.
 2. What landed. A package that has the version prints its integrity; one that does not answers with an `E404` error (`No match found for version X.Y.Z`) and an empty integrity:
 
 ```bash

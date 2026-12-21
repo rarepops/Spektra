@@ -22,7 +22,8 @@ public sealed partial class DocumentViewModel
     /// start and with the result. The automatic one at load does not
     /// (announce: false): the status bar belongs to the overview then, two jobs
     /// writing it left it on whichever finished last, and the banner already
-    /// shows this result.
+    /// shows this result. An ffmpeg that cannot start is said there either way:
+    /// no banner comes then, and a check that never ran must leave a trace.
     public async Task RunIntegrityCheckAsync(bool announce = true)
     {
         if (Metadata is not { } meta) return;
@@ -41,8 +42,10 @@ public sealed partial class DocumentViewModel
         catch (OperationCanceledException) { }
         catch (AudioDecodeException ex)
         {
-            Integrity = new IntegrityReport(
-                IntegrityStatus.Corrupt, 0, [], 0, meta.Duration.TotalSeconds, true, ex.Message);
+            // Check reports a failed decode as Corrupt itself, so it only throws
+            // when ffmpeg never ran. Nothing is known about the file then, and
+            // leaving Integrity empty lets Ctrl+I try again.
+            SetErrorStatus(ex.Message);
         }
     }
 

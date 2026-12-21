@@ -42,8 +42,12 @@ public sealed class AuditCache : IDisposable
     /// Independent of AnalysisVersion and FingerprintVersion.
     public const int TrackIdsVersion = 1;
 
+    // DoNotVerify: without it GetFolderPath answers "" for a folder that does not
+    // exist, which ~/.config often does not (a container, a server, a new user).
+    // The path was relative then, and the cache landed in whatever folder the tool
+    // ran from. Open creates the folder.
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "audit-cache.db");
 
     private readonly SqliteConnection _db;

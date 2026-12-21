@@ -96,6 +96,14 @@ public sealed class TrackIdScanTests
     }
 
     [Test]
+    public async Task Read_AnFfprobeThatCannotStart_Throws_NotNoIds()
+    {
+        var ex = Assert.Throws<AggregateException>(() => { TrackIdScan.Read(Missing, [_linked], jobs: 1); });
+
+        await Assert.That(ex.GetBaseException().Message).StartsWith("Could not start ffprobe: ");
+    }
+
+    [Test]
     public async Task Read_ASecondRead_ComesFromTheCache()
     {
         using var cache = AuditCache.Open(NewDb());

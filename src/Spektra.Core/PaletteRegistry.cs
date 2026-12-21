@@ -61,8 +61,9 @@ public sealed class PaletteRegistry
 {
     /// Per-user palettes; always writable, survives upgrades. Wins name
     /// collisions so user files shadow shipped presets.
+    // DoNotVerify: see AuditCache.DefaultPath.
     public static string UserDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "palettes");
 
     /// Palettes next to the executable: shipped presets, and the natural

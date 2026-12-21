@@ -49,7 +49,7 @@ A desktop audio spectrum analyzer: drop in a file to see its spectrogram, drop i
 - Tabs: open many files at once (dialog, drag-drop, or CLI args)
 - Per-channel or mixdown analysis for multichannel files
 - Recent files + window placement remembered across runs, with a Start new / Keep last preference deciding whether tabs, scan folders, and the manifest folder come back on launch
-- Compare two files: stacked spectrograms on a shared time axis, synced zoom/pan, manual + automatic (cross-correlation) time alignment, A/B flip, and a signed A−B difference view (diverging colormap) with a numeric diff score
+- Compare two files: stacked spectrograms on a shared time and frequency axis (up to the higher sample rate when the two files differ), synced zoom/pan, manual + automatic (cross-correlation) time alignment, A/B flip, and a signed A−B difference view (diverging colormap) with a numeric diff score
 - Null test (time-domain A−B residual) and drift detection for misaligned encodes
 - Integrity check: flags corrupt frames, missing data (interior digital silence), and truncated (partially downloaded) files; runs automatically on every file opened in the app (on by default, Preferences toggle; Ctrl+I hides/shows the results) and on demand in the CLI; silent gaps and the missing tail are marked on a lane along the time axis
 - Loudness & dynamics: integrated LUFS, loudness range, true peak, crest factor, and a clipping hint (EBU R128 via ffmpeg), in the app (Ctrl+L) or the CLI
@@ -204,15 +204,18 @@ Spektra isn't code-signed yet, so Windows SmartScreen may show **"Windows protec
     # Windows (PowerShell)
     (Get-FileHash .\Spektra-<version>-Setup.msi -Algorithm SHA256).Hash
 
-    # Linux / macOS
-    sha256sum -c SHA256SUMS.txt
+    # Linux
+    sha256sum --ignore-missing -c SHA256SUMS.txt
+
+    # macOS
+    shasum -a 256 --ignore-missing -c SHA256SUMS.txt
 
 The MSI build's uninstaller removes Spektra and its downloaded copy of ffmpeg. Your settings, custom palettes, and the analysis cache in `%APPDATA%\Spektra` are kept unless you tick "Also remove settings, palettes, and the analysis cache" while uninstalling.
 
 ## Requirements
 
-- Windows (primary target; Avalonia keeps Linux/macOS possible)
-- [ffmpeg + ffprobe](https://ffmpeg.org/), found via the app folder, `%LOCALAPPDATA%\Spektra\ffmpeg`, or `PATH`. If missing, Spektra offers a one-click download. ffmpeg is invoked as a separate process and is not linked or bundled.
+- Windows for the desktop app (Avalonia keeps Linux and macOS possible). The command-line tool runs on Windows, Linux (x64 with glibc) and macOS (Intel and Apple silicon).
+- [ffmpeg + ffprobe](https://ffmpeg.org/), found via the app folder, `%LOCALAPPDATA%\Spektra\ffmpeg`, or `PATH`. If they are missing, the desktop app offers a one-click download; the command-line tool expects them to be there already. ffmpeg is invoked as a separate process and is not linked or bundled.
 
 ## Build & run
 
@@ -258,7 +261,9 @@ Using Claude Code? The `spektra-cli` plugin teaches it these commands and how to
 
 ## Test
 
-    dotnet test
+    dotnet test --project tests/Spektra.Tests -c Release
+
+`ffmpeg` and `ffprobe` must be on `PATH`, because the tests decode audio.
 
 ## License
 

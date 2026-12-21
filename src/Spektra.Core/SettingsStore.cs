@@ -12,8 +12,9 @@ public static class SettingsStore
         Converters = { new JsonStringEnumConverter() },
     };
 
+    // DoNotVerify: see AuditCache.DefaultPath.
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "settings.json");
 
     public static AppSettings Load(string path)

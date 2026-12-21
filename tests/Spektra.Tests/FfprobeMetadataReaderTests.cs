@@ -36,6 +36,18 @@ public class FfprobeMetadataReaderTests
         var ex = Assert.Throws<AudioDecodeException>(
             () => { Reader().Read(Path.Combine(Fixtures, "notaudio.txt")); });
         await Assert.That(string.IsNullOrEmpty(ex.Message)).IsFalse();
+        await Assert.That(ex.LaunchFailed).IsFalse(); // ffprobe ran, so this is about the file
+    }
+
+    [Test]
+    public async Task AnFfprobeThatIsNotThere_SaysItCouldNotStart()
+    {
+        var ex = Assert.Throws<AudioDecodeException>(() =>
+        {
+            new FfprobeMetadataReader(TestAudio.Missing.FfprobePath).Read(Path.Combine(Fixtures, "sine-1khz.flac"));
+        });
+        await Assert.That(ex.Message).StartsWith("Could not start ffprobe: ");
+        await Assert.That(ex.LaunchFailed).IsTrue();
     }
 
     [Test]

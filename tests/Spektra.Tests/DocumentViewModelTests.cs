@@ -113,4 +113,49 @@ public sealed class DocumentViewModelTests
         await Assert.That(string.Join(" | ", statuses.Where(s => s == "Checking integrity…" || s == summary)))
             .IsEqualTo($"Checking integrity… | {summary}");
     }
+
+    [Test]
+    public async Task Load_AnFfprobeThatCannotStart_EndsInTheErrorBanner()
+    {
+        var vm = new DocumentViewModel(Ff with { FfprobePath = TestAudio.Missing.FfprobePath }, Sine);
+
+        await vm.LoadOverviewAsync();
+
+        await Assert.That(vm.ErrorText!).StartsWith("Could not start ffprobe: ");
+    }
+
+    [Test]
+    public async Task Load_AnFfmpegThatCannotStart_EndsInTheErrorBanner_WithNoWordOnTheFile()
+    {
+        var vm = new DocumentViewModel(Ff with { FfmpegPath = TestAudio.Missing.FfmpegPath }, Sine);
+        var statuses = StatusHistory(vm);
+
+        await vm.LoadOverviewAsync();
+        // The decode ends in the banner. The automatic check ends on the status
+        // bar, or in a result it has no grounds for.
+        await Until(() => vm.HasError && (vm.Integrity is not null || statuses.Exists(CouldNotStart)), vm, statuses);
+
+        await Assert.That(vm.ErrorText!).StartsWith("Could not start ffmpeg: ");
+        await Assert.That(vm.Integrity).IsNull();
+    }
+
+    [Test]
+    public async Task UserStartedCheck_AnFfmpegThatCannotStart_SaysSo_AndLeavesNoResult()
+    {
+        var vm = new DocumentViewModel(Ff with { FfmpegPath = TestAudio.Missing.FfmpegPath }, Sine)
+        { AutoIntegrityCheck = false };
+        var statuses = StatusHistory(vm);
+        await vm.LoadOverviewAsync();
+        await Until(() => vm.HasError, vm, statuses);
+
+        await vm.RunIntegrityCheckAsync();
+
+        await Assert.That(statuses).Contains("Checking integrity…");
+        await Assert.That(vm.StatusText).StartsWith("Could not start ffmpeg: ");
+        await Assert.That(vm.StatusIsError).IsTrue();
+        await Assert.That(vm.Integrity).IsNull();
+    }
+
+    private static bool CouldNotStart(string status) =>
+        status.StartsWith("Could not start ffmpeg: ", StringComparison.Ordinal);
 }

@@ -412,9 +412,10 @@ public sealed class ImposterViewModel(FfmpegPaths ffmpeg, AppSettings settings, 
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The alignment step wraps any failure but a pure cancel in an AggregateException, whose
+            // The scan's steps wrap any failure but a pure cancel in an AggregateException, whose
             // own message only says that errors occurred.
-            SetError($"Scan failed: {(ex is AggregateException ? ex.GetBaseException() : ex).Message}");
+            var why = AudioDecodeException.LaunchFailureIn(ex) ?? (ex is AggregateException ? ex.GetBaseException() : ex);
+            SetError($"Scan failed: {why.Message}");
         }
         finally
         {

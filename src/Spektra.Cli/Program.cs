@@ -74,6 +74,11 @@ internal static partial class Program
             Console.Error.WriteLine($"spektra-cli: {ex.Message}");
             return 2;
         }
+        catch (Exception ex) when (AudioDecodeException.LaunchFailureIn(ex) is { } failure)
+        {
+            Console.Error.WriteLine($"spektra-cli: {failure.Message}");
+            return 2;
+        }
     }
 
     // Default worker count: about 80% of the logical cores, leaving headroom for

@@ -117,9 +117,9 @@ public sealed partial class DocumentViewModel
         {
             // The await is sequencing only, so decodes never overlap. The loop
             // catches cancellation and decode errors itself, so an unexpected
-            // fault (an ffmpeg spawn failure, say) lives in the task: rethrown
-            // here it would kill this restart, which is usually fire-and-forget
-            // and would die unobserved, hanging the tab on "Analyzing…".
+            // fault lives in the task: rethrown here it would kill this restart,
+            // which is usually fire-and-forget and would die unobserved, hanging
+            // the tab on "Analyzing…".
             try { await previous; }
             catch (Exception e) when (e is not OutOfMemoryException) { }
         }

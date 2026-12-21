@@ -108,6 +108,9 @@ public partial class MainWindow
             return;
         }
         if (doc.Integrity is null) await doc.RunIntegrityCheckAsync();
+        // Still nothing: the check never ran, so nothing is known about the file,
+        // and the status line already says why.
+        if (doc.Integrity is null) return;
 
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {

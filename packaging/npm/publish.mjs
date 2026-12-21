@@ -189,7 +189,7 @@ console.log(`  -> ${INTEGRITY_FILE}`);
 // A registry read is retried on the failures that are not answers: a socket
 // that drops, a 5xx from the CDN. Brief, because the read-back around it does
 // the long waiting; this only has to survive a blip. Without it a single
-// dropped connection anywhere in the ten minutes the read-back can run ends a
+// dropped connection anywhere in the half hour the read-back can run ends a
 // release whose packages are already published, which is the worst moment
 // available to give up.
 const READ_ATTEMPTS = 3;
@@ -223,7 +223,9 @@ async function registryDist(name, wanted) {
 function publish(pkg) {
     const args = ['publish', pkg.filename, '--access', 'public'];
     if (opts.otp) args.push('--otp', opts.otp);
-    if (opts.dryRun) args.push('--dry-run');
+    // npm refuses a prerelease version without a tag, even in a dry run, and a
+    // manual build is stamped 0.0.0-dev. This tag never reaches the registry.
+    if (opts.dryRun) args.push('--dry-run', '--tag', 'dry-run');
     // The tarball is named relative to its own directory, so no path with a
     // space has to survive the shell that shell:true introduces.
     const result = npm(args, { cwd: out, stdio: 'inherit', encoding: undefined });
@@ -238,17 +240,18 @@ function publish(pkg) {
 }
 
 // Reading a publish back. npm serves a package after it accepts it, not when,
-// so `absent` has to be waited on rather than failed on. The wait is generous
-// because the measured numbers are worse than they sound: a package appeared
-// 255 seconds after a successful publish, and a first draft of this guard
-// allowed 165 and would have failed that release for a publish that was
-// merely slow. The tarball tends to be fetchable minutes before the packument
+// so `absent` has to be waited on rather than failed on. The wait is half an
+// hour a package because the measured numbers are worse than they sound: the
+// first three packages of 0.27.2 took 160 to 440 seconds to appear, and the
+// fourth was still missing at 580, where this guard then gave up. It appeared
+// minutes later, and the release had stopped one 6 kB package short for
+// nothing. The tarball tends to be fetchable minutes before the packument
 // mentions it, so a partial appearance is not progress worth shortening for.
 //
 // Bounded all the same, because the other thing npm does is accept a publish
 // it will never serve, and a release that hangs forever is no better than one
 // that lies.
-const READ_BACK_ATTEMPTS = 30;
+const READ_BACK_ATTEMPTS = 90;
 const READ_BACK_WAIT_MS = 20_000;
 
 /// Refuses to move on until the registry actually serves what was just
@@ -278,8 +281,9 @@ async function confirmPublished(pkg) {
         }
     }
     const waited = Math.round((READ_BACK_ATTEMPTS - 1) * READ_BACK_WAIT_MS / 1000);
-    fail(`npm accepted ${name}@${version} and is still not serving it ${waited} seconds later.`
-        + ' This is not slow propagation: npm can take a publish, report success, and never serve the'
+    fail(`npm accepted ${name}@${version} and has not served it after ${waited} seconds.`
+        + ` It may still appear, so check \`npm view ${name} version\` first. Only if it never does:`
+        + ' npm can take a publish, report success, and never serve the'
         + ' package, which leaves the version unpublishable (403, versions are immutable) and'
         + ' uninstallable (404) at the same time. Nothing here can repair it. Publish the platform'
         + ' binary under a new package name and open a support ticket for this one; see'

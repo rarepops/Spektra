@@ -80,7 +80,41 @@ public class AudioDecoderTests
             Decoder().DecodeMonoChunks(Path.Combine(Fixtures, "notaudio.txt"), CancellationToken.None).ToList();
         });
         await Assert.That(string.IsNullOrWhiteSpace(ex.StderrTail)).IsFalse();
+        await Assert.That(ex.LaunchFailed).IsFalse(); // ffmpeg ran, so this is about the file
     }
+
+    [Test]
+    public async Task AnFfmpegThatIsNotThere_SaysItCouldNotStart()
+    {
+        var ex = DecodeWith(TestAudio.Missing.FfmpegPath);
+        await Assert.That(ex.Message).StartsWith("Could not start ffmpeg: ");
+        await Assert.That(ex.LaunchFailed).IsTrue();
+    }
+
+    [Test]
+    public async Task AnFfmpegThatIsNotAProgram_IsNamedInTheReason()
+    {
+        if (!OperatingSystem.IsWindows()) return; // Windows' reason holds a %1 for the name
+        var dir = Directory.CreateTempSubdirectory("spektra-bad-ffmpeg").FullName;
+        try
+        {
+            var bad = Path.Combine(dir, "ffmpeg.exe");
+            File.WriteAllText(bad, "not a program");
+            var ex = DecodeWith(bad);
+            await Assert.That(ex.Message).StartsWith("Could not start ffmpeg: ");
+            await Assert.That(ex.Message).DoesNotContain("%1");
+            await Assert.That(ex.LaunchFailed).IsTrue();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    /// What decoding a healthy fixture with this ffmpeg throws.
+    private static AudioDecodeException DecodeWith(string ffmpegPath) =>
+        Assert.Throws<AudioDecodeException>(() =>
+        {
+            new AudioDecoder(ffmpegPath)
+                .DecodeMonoChunks(Path.Combine(Fixtures, "sine-1khz.wav"), CancellationToken.None).ToList();
+        });
 
     private static int DominantBin(IEnumerable<float[]> chunks)
     {

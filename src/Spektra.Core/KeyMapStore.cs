@@ -20,8 +20,9 @@ public static class KeyMapStore
         AllowTrailingCommas = true,
     };
 
+    // DoNotVerify: see AuditCache.DefaultPath.
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "keybindings.json");
 
     /// Loads the map, collecting everything wrong with the file rather than

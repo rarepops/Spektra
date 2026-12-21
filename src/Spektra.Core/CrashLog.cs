@@ -13,8 +13,9 @@ public static class CrashLog
     /// Beside the other machine-local data (the ffmpeg download dir), not in
     /// roaming AppData with the settings: a crash is a fact about this
     /// machine, and a log that follows a roaming profile helps nobody.
+    // DoNotVerify: see AuditCache.DefaultPath.
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "crash.log");
 
     /// One log entry: a header a person can scan (when, which build, which

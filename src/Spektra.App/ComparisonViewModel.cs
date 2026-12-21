@@ -284,7 +284,7 @@ public sealed class ComparisonViewModel : TabViewModelBase
             DiffChanged?.Invoke();
         }
         catch (OperationCanceledException) { }
-        catch (AudioDecodeException) { /* diff is best-effort */ }
+        catch (AudioDecodeException ex) { SetErrorStatus($"Diff unavailable: {ex.Message}"); }
         finally { if (ReferenceEquals(_diffCts, cts)) BusyText = null; }
     }
 

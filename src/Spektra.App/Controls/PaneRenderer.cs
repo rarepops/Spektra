@@ -122,6 +122,17 @@ sealed class PaneRenderer : IDisposable
     internal static void DrawBands(DrawingContext ctx, WriteableBitmap bmp, int bins,
         double srcX, double srcW, Rect dst, FreqAxis freq)
     {
+        // The bitmap ends at the file's own Nyquist. Where the window reaches
+        // above it (the lower-rate file in Compare), draw what the file has into
+        // the bottom of dst and leave the rest blank, as DrawInto does in time.
+        var (axis, height) = freq.BelowNyquist();
+        if (height <= 0) return;
+        if (height < 1)
+        {
+            dst = new Rect(dst.X, dst.Bottom - height * dst.Height, dst.Width, height * dst.Height);
+            freq = axis;
+        }
+
         if (!freq.Log)
         {
             var src = new Rect(srcX, (1 - freq.F1) * bins, srcW, Math.Max(1, (freq.F1 - freq.F0) * bins));

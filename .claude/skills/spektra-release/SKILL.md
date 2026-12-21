@@ -90,7 +90,7 @@ claude plugin validate plugins/spektra-cli --strict
 
 **Vulnerable packages**, every project printing `has no vulnerable packages`: `dotnet list Spektra.slnx package --vulnerable --include-transitive`
 
-**Workflow and packaging changes.** If `git diff --stat <prev-tag>..HEAD -- .github/workflows packaging` lists anything, do the dry run in [reference.md](reference.md) ("A dry run that publishes nothing") before tagging: those files only ever run for real inside the release job.
+**Workflow and packaging changes.** If `git diff --stat <prev-tag>..HEAD -- .github/workflows packaging` lists anything, do the dry run in [reference.md](reference.md) ("A dry run that publishes nothing") before tagging: those files only ever run for real inside the release job. The dry run is also due when `global.json`, the target framework or a package with native code (Microsoft.Data.Sqlite, Avalonia) changed since `<prev-tag>`, which `git diff <prev-tag>..HEAD -- global.json Directory.Build.props src/*/*.csproj` shows, because its `try` jobs are the only run of the Linux and macOS builds before they are public.
 
 **Publish smokes.** These are `release.yml`'s `Publish GUI` and `Publish CLI` commands (if those steps have changed, copy them from there, since these must match). `TreatWarningsAsErrors` applies to publish too and CI only ever builds, so a publish-only failure would otherwise first show inside the release job, after the tag is public.
 
@@ -212,7 +212,7 @@ When it is green, check what users get:
 
 - `gh release view vX.Y.Z`: titled `Spektra X.Y.Z`, notes opening with the tag body, and exactly eight assets: `Spektra-X.Y.Z-Setup.msi`, `Spektra-X.Y.Z-Setup.zip`, `Spektra-X.Y.Z-win-x64.zip`, `spektra-cli-X.Y.Z-win-x64.zip`, `spektra-cli-X.Y.Z-linux-x64.zip`, `spektra-cli-X.Y.Z-osx-x64.zip`, `spektra-cli-X.Y.Z-osx-arm64.zip` and `SHA256SUMS.txt`.
 - `gh release list --limit 3 --json tagName,isLatest`: `vX.Y.Z` has `isLatest` true.
-- `gh release download vX.Y.Z --pattern SHA256SUMS.txt --output -`: one line for each of the seven other assets and nothing else. A line for a file the release does not carry makes `sha256sum -c` fail for every user who checks.
+- The checksum list, by running it, not by eye: `gh release download vX.Y.Z --pattern SHA256SUMS.txt --pattern spektra-cli-X.Y.Z-linux-x64.zip --dir <scratch>/published`, then `sha256sum --ignore-missing -c SHA256SUMS.txt` in that folder must print that zip as `OK`. Every list up to 0.27.2 had Windows line endings, which made the documented command fail for everyone, and reading the list never showed it. It must still hold one line for each of the seven other assets and nothing else.
 - npm, where every package must print `X.Y.Z`:
 
 ```bash
