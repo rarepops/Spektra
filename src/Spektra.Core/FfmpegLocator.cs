@@ -24,8 +24,10 @@ public static class FfmpegLocator
 
     /// The per-user directory the app downloads ffmpeg into
     /// (%LOCALAPPDATA%\Spektra\ffmpeg).
+    // DoNotVerify: see AuditCache.DefaultPath. A relative path here would run an
+    // ffmpeg out of the current folder.
     public static string DownloadDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Spektra", "ffmpeg");
 
     /// Standard probe dirs for the app: exe folder, then the download dir, then

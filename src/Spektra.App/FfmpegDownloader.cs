@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Net.Http;
 using System.Security.Cryptography;
+using Spektra.Core;
 
 namespace Spektra.App;
 
@@ -20,9 +21,7 @@ public static class FfmpegDownloader
 
     public static async Task<string> InstallAsync(IProgress<string> progress, CancellationToken ct)
     {
-        var dest = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Spektra", "ffmpeg");
+        var dest = FfmpegLocator.DownloadDir;
         var zipPath = Path.Combine(Path.GetTempPath(), "spektra-ffmpeg.zip");
 
         using var http = new HttpClient();
