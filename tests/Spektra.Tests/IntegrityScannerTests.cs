@@ -77,4 +77,28 @@ public class IntegrityScannerTests
         await Assert.That(gap.StartSeconds).IsBetween(0.8, 1.2);
         await Assert.That(r.Summary).Contains("silent gap");
     }
+
+    [Test]
+    public async Task Check_AnFfmpegThatCannotStartForTheDecode_Throws_NotCorrupt()
+    {
+        if (!OperatingSystem.IsWindows()) return; // the stand-in is a batch file
+        var dir = Directory.CreateTempSubdirectory("spektra-one-launch").FullName;
+        try
+        {
+            // Runs for the error count and deletes itself, so the decode after it
+            // finds nothing to start.
+            var once = Path.Combine(dir, "ffmpeg.cmd");
+            File.WriteAllText(once, "@del \"%~f0\"\r\n");
+            var meta = Meta("chirp.wav");
+
+            var ex = Assert.Throws<AudioDecodeException>(() =>
+            {
+                new IntegrityScanner(Ff with { FfmpegPath = once }).Check(P("chirp.wav"), meta);
+            });
+
+            await Assert.That(File.Exists(once)).IsFalse(); // so the first launch did run
+            await Assert.That(ex.LaunchFailed).IsTrue();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }

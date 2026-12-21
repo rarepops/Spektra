@@ -441,8 +441,11 @@ public static class DuplicateScan
             return new Artifact(entry, fp, null);
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) when (ex is AudioDecodeException or IOException or InvalidOperationException)
+        catch (Exception ex) when (ex is AudioDecodeException { LaunchFailed: false } or IOException or InvalidOperationException)
         {
+            // An ffmpeg or ffprobe that cannot start stops the scan instead. Listing
+            // every file as not analyzed would leave an empty result, which reads as
+            // "no duplicates"; what is finished is cached, so a re-run goes on.
             return new Artifact(null, null, ex.Message);
         }
     }

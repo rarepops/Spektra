@@ -75,6 +75,7 @@ public static class SuspectLabeler
     ///
     /// A copy that cannot be decoded (corrupt, deleted, on an unplugged drive) or
     /// that decodes to less than the window gives CantCompare, with no confidence.
+    /// An ffmpeg that cannot start throws instead: it says nothing about either copy.
     /// A cancelled token throws OperationCanceledException instead, even when the
     /// cancel is what cut a decode short: "not checked" is never "can't compare".
     public static SuspectVerdict Label(
@@ -87,7 +88,7 @@ public static class SuspectLabeler
             a = Aligner.DecodePrefix(ffmpeg, pathA, null, WindowSeconds, SampleRate, ct);
             b = Aligner.DecodePrefix(ffmpeg, pathB, null, WindowSeconds, SampleRate, ct);
         }
-        catch (Exception e) when (e is AudioDecodeException or IOException)
+        catch (Exception e) when (e is AudioDecodeException { LaunchFailed: false } or IOException)
         {
             return CantCompare(ct);
         }

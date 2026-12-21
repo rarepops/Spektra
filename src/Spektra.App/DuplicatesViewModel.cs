@@ -629,7 +629,7 @@ public sealed class DuplicatesViewModel(FfmpegPaths ffmpeg, AppSettings settings
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            SetError($"Scan failed: {ex.Message}");
+            SetError($"Scan failed: {(AudioDecodeException.LaunchFailureIn(ex) ?? ex).Message}");
         }
         finally
         {
@@ -681,7 +681,7 @@ public sealed class DuplicatesViewModel(FfmpegPaths ffmpeg, AppSettings settings
             // cancel; any other failure (ffmpeg not starting, say) comes as an
             // AggregateException, with a cancel at the same time folded in.
             if (ex is not OperationCanceledException)
-                failure = ex.GetBaseException().Message;
+                failure = (AudioDecodeException.LaunchFailureIn(ex) ?? ex.GetBaseException()).Message;
         }
         _checkingLabels = false;
         // The final order, raising SuspectHeading and CanSavePlaylist. Only the suspects

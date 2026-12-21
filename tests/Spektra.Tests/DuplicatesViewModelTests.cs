@@ -411,6 +411,59 @@ public sealed class DuplicatesViewModelTests
     }
 
     [Test]
+    public async Task ScanAsync_AnFfprobeThatCannotStart_EndsWithTheReason_AndNoResult()
+    {
+        var work = Directory.CreateTempSubdirectory("dupes-vm").FullName;
+        try
+        {
+            var vm = new DuplicatesViewModel(TestAudio.Missing, new AppSettings(), cachePath: CachePath(work));
+            vm.SetDiffRoots(RootA, RootB);
+
+            await vm.ScanAsync();
+
+            // Several workers fail at once; the footer gives the reason one time.
+            await Assert.That(vm.FooterText).StartsWith("Scan failed: Could not start ffprobe: ");
+            await Assert.That(vm.FooterText.Split("Could not start").Length).IsEqualTo(2);
+            // An empty result would read as "no duplicates".
+            await Assert.That(vm.LastResult).IsNull();
+            await Assert.That(vm.IsScanning).IsFalse();
+        }
+        finally { Directory.Delete(work, recursive: true); }
+    }
+
+    [Test]
+    public async Task ScanAsync_AnFfmpegThatCannotStartForTheLabels_LeavesThemNotChecked_AndSaysWhy()
+    {
+        var work = Directory.CreateTempSubdirectory("dupes-vm").FullName;
+        try
+        {
+            // The first scan caches the suspect pair, so the second needs ffmpeg
+            // for its label alone.
+            foreach (var root in (string[])[RootA, RootB])
+            {
+                var copy = Directory.CreateDirectory(Path.Combine(work, Path.GetFileName(root))).FullName;
+                File.Copy(SharedTitle(root), SharedTitle(copy));
+            }
+            async Task<DuplicatesViewModel> Scan(FfmpegPaths ffmpeg)
+            {
+                var vm = new DuplicatesViewModel(ffmpeg, new AppSettings(), cachePath: CachePath(work));
+                vm.SetDiffRoots(Path.Combine(work, "A"), Path.Combine(work, "B"));
+                await vm.ScanAsync();
+                return vm;
+            }
+            var labelled = await Scan(Ff);
+            await Assert.That(labelled.Suspects[0].LabelText).IsNotEqualTo("not checked");
+
+            var vm = await Scan(TestAudio.Missing);
+
+            await Assert.That(vm.Suspects).HasSingleItem();
+            await Assert.That(vm.Suspects[0].LabelText).IsEqualTo("not checked");
+            await Assert.That(vm.FooterText).Contains(" · could not check the labels: Could not start ffmpeg: ");
+        }
+        finally { Directory.Delete(work, recursive: true); }
+    }
+
+    [Test]
     public async Task Cancel_BeforeTheLabelsArrive_LeavesThemNotChecked_AndKeepsTheFooter()
     {
         var work = Directory.CreateTempSubdirectory("dupes-vm").FullName;

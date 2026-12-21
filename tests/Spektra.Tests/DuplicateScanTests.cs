@@ -45,6 +45,53 @@ public sealed class DuplicateScanTests
         }
     }
 
+    // Listed as not analyzed, the files would leave an empty result, which reads as
+    // "no duplicates".
+    [Test]
+    [Arguments("ffprobe")]
+    [Arguments("ffmpeg")]
+    public async Task Run_AProgramThatCannotStart_StopsTheScan(string program)
+    {
+        var broken = program == "ffprobe"
+            ? Ff with { FfprobePath = TestAudio.Missing.FfprobePath }
+            : Ff with { FfmpegPath = TestAudio.Missing.FfmpegPath };
+        var root = Directory.CreateTempSubdirectory("dupes-no-start").FullName;
+        try
+        {
+            File.Copy(P("chirp.wav"), Path.Combine(root, "chirp.wav"));
+
+            var ex = Assert.Throws<AggregateException>(() => { DuplicateScan.Run(broken, [root], jobs: 1); });
+
+            await Assert.That(ex.GetBaseException().Message).StartsWith($"Could not start {program}: ");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Test]
+    public async Task Run_AnIntegrityPassThatCannotStart_StopsTheScan()
+    {
+        if (!OperatingSystem.IsWindows()) return; // the stand-in is a batch file
+        var root = Directory.CreateTempSubdirectory("dupes-one-decode").FullName;
+        try
+        {
+            File.Copy(P("chirp.wav"), Path.Combine(root, "chirp.wav"));
+            // Decodes the file as ffmpeg does and deletes itself, so only the
+            // integrity pass finds nothing to start. Kept, the row would say
+            // Integrity "Error", which the quality ranking reads as damage.
+            var once = Path.Combine(root, "ffmpeg.cmd");
+            File.WriteAllText(once, $"@\"{Ff.FfmpegPath}\" %* & del \"%~f0\" & exit 0\r\n");
+
+            var ex = Assert.Throws<AggregateException>(() =>
+            {
+                DuplicateScan.Run(Ff with { FfmpegPath = once }, [root], jobs: 1);
+            });
+
+            await Assert.That(File.Exists(once)).IsFalse(); // so the decode did run
+            await Assert.That(ex.GetBaseException().Message).StartsWith("Could not start ffmpeg: ");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [Test]
     public async Task Run_ReportsUsableFilesThatMatchedNothing()
     {

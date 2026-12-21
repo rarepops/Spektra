@@ -45,10 +45,10 @@ public static class TrackIdScan
             cache?.PutTrackIds(target, ids);
             return ids;
         }
-        catch (Exception ex) when (ex is AudioDecodeException or IOException)
+        catch (Exception ex) when (ex is AudioDecodeException { LaunchFailed: false } or IOException)
         {
             // Not cached: a file that could not be read this time must be tried again. Anything
-            // else, a missing ffprobe among it, is a setup failure and propagates, as it does for the scan.
+            // else, an ffprobe that cannot start among it, is a setup failure and propagates, as it does for the scan.
             return TrackIds.None;
         }
     }

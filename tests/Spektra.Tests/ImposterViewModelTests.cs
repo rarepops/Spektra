@@ -85,6 +85,22 @@ public sealed class ImposterViewModelTests
     }
 
     [Test]
+    public async Task Scan_AnFfmpegThatCannotStart_EndsWithTheReason_AndNoResult()
+    {
+        // An empty cache of its own, so every file needs ffprobe and several workers fail at once.
+        var vm = new ImposterViewModel(Missing, new AppSettings(), cachePath: Path.Combine(_work, "empty.db"));
+        vm.SetFolders(_lib.Rips, [_lib.Old, _lib.New]);
+
+        await vm.ScanAsync();
+
+        // The footer gives the reason one time.
+        await Assert.That(vm.FooterText).StartsWith("Scan failed: Could not start ffprobe: ");
+        await Assert.That(vm.FooterText.Split("Could not start").Length).IsEqualTo(2);
+        await Assert.That(vm.LastResult).IsNull();
+        await Assert.That(vm.IsScanning).IsFalse();
+    }
+
+    [Test]
     public async Task TheLabelsCountTheWholeResult()
     {
         var vm = await ScanTheLibrary();

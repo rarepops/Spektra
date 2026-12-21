@@ -10,6 +10,14 @@ internal static class TestAudio
 {
     public static readonly FfmpegPaths Ff = FfmpegLocator.Locate([])!;
 
+    private static readonly string Nowhere =
+        Path.Combine(Path.GetTempPath(), "spektra-no-ffmpeg-" + Guid.NewGuid().ToString("N"));
+
+    /// An ffmpeg and an ffprobe that are not there, so neither can start. `Ff with`
+    /// one of these paths breaks that one alone.
+    public static readonly FfmpegPaths Missing =
+        new(Path.Combine(Nowhere, "ffmpeg.exe"), Path.Combine(Nowhere, "ffprobe.exe"));
+
     private static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "fixtures");
 
     /// The path of a committed fixture, copied next to the test binaries.

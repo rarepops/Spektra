@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -25,10 +26,27 @@ internal static class FfmpegProcess
         return psi;
     }
 
-    /// Starts the process, mapping a launch failure (missing binary) to the
-    /// per-file AudioDecodeException the audit pipeline already catches.
-    public static Process Start(ProcessStartInfo psi, string exeName) =>
-        Process.Start(psi) ?? throw new AudioDecodeException($"Failed to start {exeName}.");
+    /// Starts the process. A program that cannot run (missing, blocked by
+    /// antivirus, no memory left) makes Process.Start throw; that comes out as an
+    /// AudioDecodeException marked LaunchFailed, so no caller has to take it for a
+    /// file that does not decode. The reason is the system's own text for the
+    /// error code, because the exception's message repeats the full path and the
+    /// working directory.
+    public static Process Start(ProcessStartInfo psi, string exeName)
+    {
+        try
+        {
+            return Process.Start(psi)
+                ?? throw new AudioDecodeException($"Could not start {exeName}.") { LaunchFailed = true };
+        }
+        catch (Win32Exception ex)
+        {
+            // For a damaged program, or one built for another processor, Windows'
+            // text holds a %1 where the program's name belongs.
+            var reason = new Win32Exception(ex.NativeErrorCode).Message.Replace("%1", exeName);
+            throw new AudioDecodeException($"Could not start {exeName}: {reason}") { LaunchFailed = true };
+        }
+    }
 
     /// Kills the whole process tree when the token cancels, so the blocking
     /// reads/waits downstream unblock instead of hanging until ffmpeg ends on its

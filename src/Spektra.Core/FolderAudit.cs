@@ -113,6 +113,9 @@ public static class FolderAudit
     /// The optional chunkObserver sees every decoded mono chunk before column
     /// merging; the dupes scan feeds its fingerprint extractor through it,
     /// keeping bandwidth, integrity, and fingerprint on ONE decode.
+    /// A file that cannot be read is a result with an error. An ffmpeg or ffprobe
+    /// that cannot start says nothing about the file and throws: Run makes it that
+    /// file's error row, the dupes scan stops at it.
     public static AuditResult AnalyzeFile(
         FfmpegPaths ffmpeg, string path, CancellationToken ct = default, Action<float[]>? chunkObserver = null)
     {
@@ -128,7 +131,7 @@ public static class FolderAudit
             (columns, dropouts, decodedSamples) =
                 session.AnalyzeColumnsWithSilence(path, meta, settings, ct, chunkObserver);
         }
-        catch (Exception ex) when (ex is AudioDecodeException or IOException or InvalidOperationException)
+        catch (Exception ex) when (ex is AudioDecodeException { LaunchFailed: false } or IOException or InvalidOperationException)
         {
             // ffprobe or the decode failed: no verdict and no samples to judge, so
             // this is an error row and (as before) integrity is skipped.
@@ -140,7 +143,7 @@ public static class FolderAudit
         IntegrityReport? integrity = null;
         string? integrityError = null;
         try { integrity = new IntegrityScanner(ffmpeg).CheckPreDecoded(path, meta, dropouts, decodedSamples, ct); }
-        catch (Exception ex) when (ex is AudioDecodeException or IOException) { integrityError = ex.Message; }
+        catch (Exception ex) when (ex is AudioDecodeException { LaunchFailed: false } or IOException) { integrityError = ex.Message; }
 
         return new AuditResult(report, integrity, integrityError);
     }
@@ -220,7 +223,14 @@ public static class FolderAudit
             {
                 var i = missing[k];
                 var target = targets[i];
-                var result = AnalyzeFile(ffmpeg, target.Path, ct);
+                AuditResult result;
+                try { result = AnalyzeFile(ffmpeg, target.Path, ct); }
+                catch (AudioDecodeException ex)
+                {
+                    // ffmpeg or ffprobe could not start. An error row like any other
+                    // (so never cached), and one failed launch does not end a long run.
+                    result = new AuditResult(new FileReport(target.Path, null, null, ex.Message), null, null);
+                }
                 var entry = new AuditEntry(target, result.ToRow(), result.HasProblem, FromCache: false);
                 if (result.Report.Error is null && result.IntegrityError is null)
                     cache?.Put(target, entry.Row, entry.HasProblem);

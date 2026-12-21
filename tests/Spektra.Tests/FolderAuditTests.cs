@@ -63,6 +63,17 @@ public sealed class FolderAuditTests : IDisposable
     }
 
     [Test]
+    public async Task Run_AnFfmpegThatCannotStart_YieldsErrorRow_AndIsNotCached()
+    {
+        using var cache = AuditCache.Open(DbPath);
+        var target = T("chirp.wav");
+        var entries = FolderAudit.Run(
+            Ff with { FfmpegPath = TestAudio.Missing.FfmpegPath }, [target], jobs: 1, cache);
+        await Assert.That(entries[0].Row.Error!).StartsWith("Could not start ffmpeg: ");
+        await Assert.That(cache.TryGet(target)).IsNull();
+    }
+
+    [Test]
     public async Task HasProblem_TranscodeIsProblem_HonestLossyIsNot()
     {
         // A lossy wall inside a lossless container is a transcode.

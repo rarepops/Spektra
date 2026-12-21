@@ -50,7 +50,8 @@ public sealed class IntegrityScanner(FfmpegPaths ffmpeg)
         {
             dropouts = SilenceScanner.FindDropouts(Counted(), meta.SampleRate);
         }
-        catch (AudioDecodeException)
+        // An ffmpeg that never ran passes on: it says nothing about the file.
+        catch (AudioDecodeException ex) when (!ex.LaunchFailed)
         {
             decodeFailed = true; // corrupt enough that ffmpeg bailed out
         }

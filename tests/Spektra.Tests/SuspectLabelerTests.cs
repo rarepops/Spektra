@@ -121,6 +121,14 @@ public sealed class SuspectLabelerTests
     }
 
     [Test]
+    public async Task Label_AnFfmpegThatCannotStart_Throws_NotCantCompare()
+    {
+        // Neither copy was looked at, so neither can be called broken.
+        await Assert.That(() => SuspectLabeler.Label(Missing, P("base.wav"), P("same.wav")))
+            .Throws<AudioDecodeException>();
+    }
+
+    [Test]
     public async Task Label_AFifteenSecondPair_IsCompared_NotRefused()
     {
         var verdict = SuspectLabeler.Label(Ff, P("fifteen.wav"), P("fifteen-quiet.wav"));

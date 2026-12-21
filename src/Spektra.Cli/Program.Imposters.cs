@@ -30,9 +30,10 @@ internal static partial class Program
         try { result = CheckWithProgress(ffmpeg, reference, roots, jobs, cache, fresh); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // As in dupes --diff: anything but a pure cancel (ffmpeg not starting, say) comes as
-            // an AggregateException; its base exception says what went wrong.
-            Console.Error.WriteLine($"spektra-cli imposters: could not check the copies: {ex.GetBaseException().Message}");
+            // As in dupes --diff: anything but a pure cancel comes as an AggregateException; its
+            // launch failure, or else its base exception, says what went wrong.
+            var why = AudioDecodeException.LaunchFailureIn(ex) ?? ex.GetBaseException();
+            Console.Error.WriteLine($"spektra-cli imposters: could not check the copies: {why.Message}");
             return 2;
         }
         finally { cache?.Dispose(); }
