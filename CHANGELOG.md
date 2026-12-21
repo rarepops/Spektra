@@ -4,6 +4,15 @@ All notable changes to Spektra are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.2] - 2026-12-21
+
+### Added
+- A privacy policy, `PRIVACY.md`: Spektra collects nothing and sends nothing about you or your files. It names the three times the desktop app goes online (the update check, an update download and the ffmpeg download, each only when you ask for it or switch it on), what each one sends and to whom, and what Spektra keeps on your computer. The command-line tool never connects at all.
+
+### Changed
+- Nothing you can see. Spektra now runs on .NET 11 instead of .NET 10, and the downloads stay self-contained, so there is still nothing to install first. The command-line tool prints byte for byte what 0.27.1 printed across 103 invocations, and the app's first view of a test file is pixel for pixel the same as 0.27.1's. .NET 11 is supported until November 2028, as long as .NET 10 is, and needs nothing newer on macOS or Linux than 0.27.1 did; Windows Server 2012 and 2012 R2 drop off its supported list.
+- Dependencies brought current, none of which changes behaviour: Avalonia 12.2.0, Microsoft.Data.Sqlite 11.0.0 (which now brings the patched SQLite library that Spektra used to pin by hand), Tmds.DBus.Protocol 0.95.2, and TUnit 1.90.1 for the test suite. Nothing in the dependency tree carries a known advisory.
+
 ## [0.27.1] - 2026-11-21
 
 ### Fixed
@@ -578,7 +587,8 @@ at all; `npm install -g spektra-cli` gives you 0.24.3 or later.
 - Streaming spectrogram engine (Hann window, FFT power spectrum, peak-hold
   aggregation) with a magma colormap.
 
-[Unreleased]: https://github.com/rarepops/Spektra/compare/v0.27.1...HEAD
+[Unreleased]: https://github.com/rarepops/Spektra/compare/v0.27.2...HEAD
+[0.27.2]: https://github.com/rarepops/Spektra/releases/tag/v0.27.2
 [0.27.1]: https://github.com/rarepops/Spektra/releases/tag/v0.27.1
 [0.27.0]: https://github.com/rarepops/Spektra/releases/tag/v0.27.0
 [0.26.0]: https://github.com/rarepops/Spektra/releases/tag/v0.26.0
