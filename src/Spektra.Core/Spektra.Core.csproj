@@ -2,12 +2,11 @@
 
   <ItemGroup>
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <!-- Brings the native e_sqlite3 engine (SQLitePCLRaw 3.0.5 from 11.0.0 on, past
+         the GHSA-2m69-gcr7-jv3q advisory that 2.1.11 carried). The CLI single-file
+         publish bundles that native library: after a bump, run the PUBLISHED
+         spektra-cli with its cache, not just the build. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-    <!-- Pins the SQLite engine we ship ahead of Microsoft.Data.Sqlite's own
-         transitive bundle, which trailed the e_sqlite3 advisory GHSA-2m69-gcr7-jv3q
-         at 2.1.11. The CLI single-file publish bundles this native library: after a
-         bump, run the PUBLISHED spektra-cli with its cache, not just the build. -->
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
 
 </Project>
