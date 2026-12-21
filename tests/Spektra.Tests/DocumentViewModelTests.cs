@@ -34,16 +34,25 @@ public sealed class DocumentViewModelTests
         statuses.Exists(s => s.StartsWith("Done in", StringComparison.Ordinal));
 
     /// A load of this 3 s fixture settles in well under a second; the bound
-    /// only keeps a broken one from hanging the run.
-    private static async Task Until(Func<bool> settled)
+    /// only keeps a broken one from hanging the run, and a timeout says how
+    /// far the load got, because it has happened once without a trace.
+    private static async Task Until(Func<bool> settled, DocumentViewModel vm, List<string> statuses)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (!settled())
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("the load did not settle within 30 s");
+            if (DateTime.UtcNow > deadline)
+                throw new TimeoutException($"the load did not settle within 30 s ({Progress(vm, statuses)})");
             await Task.Delay(10);
         }
     }
+
+    /// How far a load got: whether the integrity result landed, every text
+    /// the status bar showed, and the error banner if one appeared.
+    private static string Progress(DocumentViewModel vm, List<string> statuses) =>
+        $"integrity {(vm.Integrity is null ? "not landed" : "landed")}; "
+        + $"status bar: {(statuses.Count == 0 ? "nothing" : string.Join(" | ", statuses))}; "
+        + $"error banner: {vm.ErrorText ?? "none"}";
 
     [Test]
     public async Task Load_EndsOnTheOverviewStatus_WhicheverJobFinishesLast()
@@ -52,7 +61,7 @@ public sealed class DocumentViewModelTests
         var statuses = StatusHistory(vm);
 
         await vm.LoadOverviewAsync();
-        await Until(() => vm.Integrity is not null && OverviewDone(statuses));
+        await Until(() => vm.Integrity is not null && OverviewDone(statuses), vm, statuses);
 
         // Which job finishes first changes from run to run, so the automatic
         // check keeps off the status bar at both ends; the banner carries its
@@ -68,7 +77,7 @@ public sealed class DocumentViewModelTests
         var vm = new DocumentViewModel(Ff, Sine) { PrefetchChannels = false, AutoIntegrityCheck = false };
         var statuses = StatusHistory(vm);
         await vm.LoadOverviewAsync();
-        await Until(() => OverviewDone(statuses));
+        await Until(() => OverviewDone(statuses), vm, statuses);
         statuses.Clear();
 
         await vm.RunIntegrityCheckAsync();
@@ -95,7 +104,7 @@ public sealed class DocumentViewModelTests
         await Assert.That(duringDecode).IsEqualTo("Analyzing…");
 
         await check;
-        await Until(() => OverviewDone(statuses));
+        await Until(() => OverviewDone(statuses), vm, statuses);
 
         // Ctrl+I announced itself, then gave its result, whenever the
         // overview finished around it.
