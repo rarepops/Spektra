@@ -223,7 +223,9 @@ async function registryDist(name, wanted) {
 function publish(pkg) {
     const args = ['publish', pkg.filename, '--access', 'public'];
     if (opts.otp) args.push('--otp', opts.otp);
-    if (opts.dryRun) args.push('--dry-run');
+    // npm refuses a prerelease version without a tag, even in a dry run, and a
+    // manual build is stamped 0.0.0-dev. This tag never reaches the registry.
+    if (opts.dryRun) args.push('--dry-run', '--tag', 'dry-run');
     // The tarball is named relative to its own directory, so no path with a
     // space has to survive the shell that shell:true introduces.
     const result = npm(args, { cwd: out, stdio: 'inherit', encoding: undefined });

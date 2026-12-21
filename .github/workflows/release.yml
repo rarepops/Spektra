@@ -168,7 +168,10 @@ jobs:
           $art = 'dist/artifacts'
           $lines = Get-ChildItem $art -File | Get-FileHash -Algorithm SHA256 |
             ForEach-Object { '{0}  {1}' -f $_.Hash.ToLower(), (Split-Path $_.Path -Leaf) }
-          $lines | Set-Content "$art/SHA256SUMS.txt" -Encoding ascii
+          # LF and no byte-order mark. Set-Content ends lines with CRLF on this
+          # Windows runner, and sha256sum -c on Linux then looked for file names
+          # ending in a carriage return: it failed for every list up to 0.27.2.
+          [IO.File]::WriteAllText("$PWD/$art/SHA256SUMS.txt", ($lines -join "`n") + "`n")
           Write-Host ($lines -join "`n")
 
       - name: Upload workflow artifacts
