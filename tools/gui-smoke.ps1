@@ -57,7 +57,7 @@
     analysis can finish drawing. Default 8.
 
 .EXAMPLE
-    powershell -NoProfile -ExecutionPolicy Bypass -File tools\gui-smoke.ps1 -Exe src\Spektra.App\bin\Release\net10.0\spektra.exe -AudioFile tests\fixtures\sine-dual-channel.wav -Profile <scratch dir>\profile-1 -OutPng <scratch dir>\smoke-1.png
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\gui-smoke.ps1 -Exe src\Spektra.App\bin\Release\net11.0\spektra.exe -AudioFile tests\fixtures\sine-dual-channel.wav -Profile <scratch dir>\profile-1 -OutPng <scratch dir>\smoke-1.png
 #>
 [CmdletBinding()]
 param(

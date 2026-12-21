@@ -4,7 +4,7 @@
     <IsPackable>false</IsPackable>
     <!-- TUnit runs on Microsoft.Testing.Platform; the Exe output is the MTP
          test host. `dotnet test` uses MTP mode via the test.runner block in
-         global.json (needs the .NET 10 SDK). -->
+         global.json (needs the .NET 10 SDK or later). -->
     <OutputType>Exe</OutputType>
   </PropertyGroup>
 
