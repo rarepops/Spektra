@@ -163,17 +163,13 @@ Pushing a `vX.Y.Z` tag runs `release.yml`, which:
 3. Assembles the npm packages (`build.mjs`), which also checks that the
    Windows binary reports the version being stamped.
 4. Publishes them (`publish.mjs`) through trusted publishing.
-5. Runs `npm-smoke.yml`: installs the published version on Windows x64, Linux
-   x64, macOS x64 and macOS arm64, and proves the right binary came with it
-   and reports the right version.
+5. Starts `npm-smoke.yml` as a run of its own and waits for it (`start-smoke.mjs`): it installs the published version on Windows x64, Linux x64, macOS x64 and macOS arm64, and proves the right binary came with it and reports the right version. A platform GitHub has no machine for is tried four times in all, and then ends in a warning instead of a failure.
 
 npm comes after the GitHub release deliberately: the release page is the shop
 window, and a problem with a second distribution channel must not be able to
 stop it appearing.
 
-A manual `workflow_dispatch` run publishes nothing. It packs the same tarballs
-and uploads them with their integrity strings as workflow artifacts, so the
-packaging can be inspected without a tag.
+A manual `workflow_dispatch` run publishes nothing. It packs the same tarballs and uploads them with their integrity strings as workflow artifacts, so the packaging can be inspected without a tag. It ends with `npm-smoke.yml` too, which then starts the archives just built, on the same four platforms, instead of installing from npm.
 
 ## When something goes wrong
 
@@ -208,6 +204,8 @@ are trying to publish: the first is a public read, the second is not.
 **403 or 404 on publish, from CI.** The trusted publisher is not configured
 for that package, or one of its fields does not match. Check the workflow
 filename is exactly `release.yml` and the Environment field is blank.
+
+**"Not tested on ..." on a green release run.** GitHub had no free machine for that platform in four tries. The release is complete and nothing is known to be wrong with it, but it was not tested there. Try again later with the command in the warning, `gh run rerun <id> --failed`. It repeats only the platforms that got no machine, and the result shows in that `npm-smoke` run, not in the release run.
 
 **Smoke-testing a version by hand.** Run the `npm-smoke` workflow with a
 version, or locally:

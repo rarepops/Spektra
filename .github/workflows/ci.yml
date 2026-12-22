@@ -41,13 +41,14 @@ jobs:
       - name: Test npm packaging
         shell: bash
         run: |
-          for f in build publish smoke lib/registry lib/targets; do
+          for f in build publish smoke start-smoke lib/registry lib/targets; do
             node --check "packaging/npm/$f.mjs"
           done
           node --test \
             packaging/npm/test/shim.test.cjs \
             packaging/npm/test/registry.test.mjs \
-            packaging/npm/test/targets.test.mjs
+            packaging/npm/test/targets.test.mjs \
+            packaging/npm/test/start-smoke.test.mjs
 
       # ffmpeg comes from the repo's own pinned fetcher rather than a package
       # feed. On 2026-08-21 community.chocolatey.org answered package queries

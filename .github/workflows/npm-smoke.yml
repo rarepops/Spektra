@@ -1,30 +1,36 @@
 name: npm-smoke
 
-# Installs a published spektra-cli the way a user would, one runner per
-# platform, and proves that the right binary came with it and runs. Called by
-# release.yml straight after a publish, and runnable by hand for any version
-# that is already on the registry.
+# Runs spektra-cli on one runner per platform. With only a version it installs
+# that version from npm the way a user would, and proves that the right binary
+# came with it and runs. With the id of a release run as well, it starts the
+# archives that run built instead, before anything is public.
 #
-# This is the only check that sees what npm actually does on a machine that is
-# not Windows: everything else about the npm packages is built and tested on
-# the Windows release runner.
+# This is the only check that sees spektra-cli on a machine that is not
+# Windows: everything else about a release is built and tested on the Windows
+# release runner.
+#
+# The last job of release.yml starts this as a run of its own and judges it,
+# through packaging/npm/start-smoke.mjs. By hand, for any version that is
+# already on the registry:
+#
+#     gh workflow run npm-smoke.yml -f version=X.Y.Z
 
 on:
-  workflow_call:
-    inputs:
-      version:
-        description: 'Published version to install (X.Y.Z)'
-        required: true
-        type: string
   workflow_dispatch:
     inputs:
       version:
-        description: 'Published version to install (X.Y.Z)'
+        description: 'Published version to install (X.Y.Z), or the version of the build below'
         required: true
+        type: string
+      build:
+        description: 'Id of a release run whose archives are started instead of installing from npm'
+        required: false
         type: string
 
 permissions:
   contents: read
+  # Fetches the archives of another run.
+  actions: read
 
 jobs:
   install:
@@ -37,17 +43,21 @@ jobs:
       matrix:
         include:
           - label: Windows x64
+            rid: win-x64
             runner: windows-latest
             expect: '@rarepops/spektra-cli-win32-x64'
           - label: Linux x64 (glibc)
+            rid: linux-x64
             runner: ubuntu-latest
             expect: '@rarepops/spektra-cli-linux-x64-glibc'
           # Intel macOS is no longer a plain macos-13 runner: that image is
           # gone and macos-14 is deprecated, so x64 comes from an -intel label.
           - label: macOS x64
+            rid: osx-x64
             runner: macos-15-intel
             expect: '@rarepops/spektra-cli-darwin-x64'
           - label: macOS arm64
+            rid: osx-arm64
             runner: macos-latest
             expect: '@rarepops/spektra-cli-darwin-arm64'
     steps:
@@ -56,8 +66,41 @@ jobs:
       # Pinned, and Node 24 to match the version the release job publishes
       # with. No `cache:`: there is no lockfile here and nothing to reuse.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ !inputs.build }}
         with:
           node-version: 24
 
       - name: Install spektra-cli ${{ inputs.version }} and run it
+        if: ${{ !inputs.build }}
         run: node packaging/npm/smoke.mjs --version "${{ inputs.version }}" --expect "${{ matrix.expect }}"
+
+      - uses: actions/download-artifact@v8
+        if: ${{ inputs.build }}
+        with:
+          name: spektra-${{ inputs.version }}
+          path: built
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
+
+      # `manifest` opens the cache, so this also proves the bundled SQLite
+      # library loads.
+      - name: Run the spektra-cli that was built
+        if: ${{ inputs.build }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          home=$(mktemp -d)
+          from=$(mktemp -d)
+          unzip -q "built/spektra-cli-$VERSION-${{ matrix.rid }}.zip" -d "$home"
+          chmod +x "$home/spektra-cli"
+          cd "$from"
+          export HOME="$home"
+          test "$("$home/spektra-cli" --version)" = "spektra-cli $VERSION"
+          "$home/spektra-cli" manifest "$GITHUB_WORKSPACE/tests/fixtures" 2>&1 | tee "$home/manifest.txt"
+          test -s "$home/manifest.txt"
+          # A cache that cannot open, as without the SQLite library, is one line
+          # of output and still exit 0.
+          if grep -q 'cache unavailable' "$home/manifest.txt"; then exit 1; fi
+          # Nothing may land in the folder it was run from.
+          test -z "$(ls -A)"

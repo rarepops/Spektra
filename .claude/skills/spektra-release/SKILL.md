@@ -75,7 +75,7 @@ grep -nE '^(## \[X.Y.Z\] - |\[Unreleased\]: .*/compare/vX.Y.Z\.\.\.HEAD$|\[X.Y.Z
 **npm packaging tests**, all passing. These are `ci.yml`'s `Test npm packaging` commands (copy them from there if they have changed). `release.yml` only runs these scripts after the GitHub release exists, so a broken one would leave a release without its npm packages.
 
 ```bash
-for f in build publish smoke lib/registry lib/targets; do node --check "packaging/npm/$f.mjs" || { echo "check failed for $f"; exit 1; }; done && node --test packaging/npm/test/shim.test.cjs packaging/npm/test/registry.test.mjs packaging/npm/test/targets.test.mjs
+for f in build publish smoke start-smoke lib/registry lib/targets; do node --check "packaging/npm/$f.mjs" || { echo "check failed for $f"; exit 1; }; done && node --test packaging/npm/test/shim.test.cjs packaging/npm/test/registry.test.mjs packaging/npm/test/targets.test.mjs packaging/npm/test/start-smoke.test.mjs
 ```
 
 **Plugin validation**, both passing. The release also ships the Claude Code plugin, and the two runs check different things: from the repository root, the first checks `.claude-plugin/marketplace.json` and each plugin it lists, but never opens a skill file; the second checks the plugin itself, including its skills' frontmatter, and `--strict` fails on warnings too. If the `claude` command is not available, say so and ask the maintainer rather than skipping this gate.
@@ -90,7 +90,7 @@ claude plugin validate plugins/spektra-cli --strict
 
 **Vulnerable packages**, every project printing `has no vulnerable packages`: `dotnet list Spektra.slnx package --vulnerable --include-transitive`
 
-**Workflow and packaging changes.** If `git diff --stat <prev-tag>..HEAD -- .github/workflows packaging` lists anything, do the dry run in [reference.md](reference.md) ("A dry run that publishes nothing") before tagging: those files only ever run for real inside the release job. The dry run is also due when `global.json`, the target framework or a package with native code (Microsoft.Data.Sqlite, Avalonia) changed since `<prev-tag>`, which `git diff <prev-tag>..HEAD -- global.json Directory.Build.props src/*/*.csproj` shows, because its `try` jobs are the only run of the Linux and macOS builds before they are public.
+**Workflow and packaging changes.** If `git diff --stat <prev-tag>..HEAD -- .github/workflows packaging` lists anything, do the dry run in [reference.md](reference.md) ("A dry run that publishes nothing") before tagging: those files only ever run for real inside the release job. The dry run is also due when `global.json`, the target framework or a package with native code (Microsoft.Data.Sqlite, Avalonia) changed since `<prev-tag>`, which `git diff <prev-tag>..HEAD -- global.json Directory.Build.props src/*/*.csproj` shows, because its `smoke` job is the only run of the Linux and macOS builds before they are public.
 
 **Publish smokes.** These are `release.yml`'s `Publish GUI` and `Publish CLI` commands (if those steps have changed, copy them from there, since these must match). `TreatWarningsAsErrors` applies to publish too and CI only ever builds, so a publish-only failure would otherwise first show inside the release job, after the tag is public.
 
@@ -206,7 +206,9 @@ gh run list --workflow release.yml --limit 1 --json databaseId,headBranch --jq '
 gh run watch <run-id> --exit-status
 ```
 
-The listed run must name `vX.Y.Z`; a run listed before GitHub has registered the push is the previous release, so list again after a few seconds. The run (the release job, then an npm install smoke on four platforms) lasts longer than a foreground command may wait, so watch it in the background. If the watch dies, the run does not: list it and watch again.
+The listed run must name `vX.Y.Z`; a run listed before GitHub has registered the push is the previous release, so list again after a few seconds. The run is the release job, then one `smoke` job, which starts a separate `npm-smoke` run (an npm install on four platforms), waits for it, and has a platform tried again when GitHub had no machine for it. That lasts longer than a foreground command may wait, and can take over an hour when GitHub is short of machines, so watch it in the background. If the watch dies, the run does not: list it and watch again.
+
+A green run can carry the warning `Not tested on ...`, which `gh run view <run-id>` shows: GitHub had no free machine for that platform in four tries. Nothing is known to be wrong, but the release was not tested there. Say so in the report, and try again later with the command in the warning.
 
 When it is green, check what users get:
 
