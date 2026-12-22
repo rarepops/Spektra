@@ -1,8 +1,9 @@
 name: release
 
 # Builds and publishes a release when a version tag (vX.Y.Z) is pushed to main.
-# Manual runs (workflow_dispatch) build the artifacts for inspection and start
-# the command-line tool on Linux and macOS, but do not create a GitHub release.
+# Manual runs (workflow_dispatch) build the artifacts for inspection, but do not
+# create a GitHub release. Either way the last job has the command-line tool run
+# on Windows, Linux and macOS.
 
 on:
   push:
@@ -25,7 +26,7 @@ jobs:
   release:
     runs-on: windows-latest
     outputs:
-      # The smoke job installs exactly what this job published.
+      # The smoke job tests exactly what this job built.
       version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v7
@@ -256,64 +257,31 @@ jobs:
             dist/npm/*.tgz
             dist/npm/INTEGRITY.txt
 
-  # Manual builds only: the one chance to see the Linux and macOS binaries start
-  # before a tag makes them public. Everything above runs on Windows, and the
-  # smoke job below can only install what is already published. `manifest` opens
-  # the cache, so it also proves the bundled SQLite library loads.
-  try:
-    name: try / ${{ matrix.rid }}
+  # Runs spektra-cli on one runner per platform: installed from npm on a tag, and
+  # from the archives above on a manual build, which is the one chance to see the
+  # Linux and macOS binaries start before a tag makes them public. Everything
+  # above happens on Windows.
+  #
+  # npm-smoke.yml is started as a run of its own rather than called from here.
+  # GitHub cancels a job it finds no machine for within 15 minutes, and a single
+  # cancelled job turns its whole run red, continue-on-error or not. 0.27.3 was
+  # reported as failed twice that way, for want of an Apple silicon Mac.
+  smoke:
     needs: release
-    if: github.ref_type != 'tag'
-    runs-on: ${{ matrix.runner }}
-    # The token is for the checkout. What the workflow is granted above is for
-    # publishing, and nothing here does that.
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # Nothing here publishes, so none of what the workflow is granted above.
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: linux-x64
-            runner: ubuntu-latest
-          - rid: osx-x64
-            runner: macos-15-intel
-          - rid: osx-arm64
-            runner: macos-latest
+      # Starts the other run, and tries again where there was no machine.
+      actions: write
+      # Reads why a job was cancelled.
+      checks: read
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: spektra-${{ needs.release.outputs.version }}
-          path: built
-
-      - name: Run spektra-cli
-        shell: bash
+      - name: Run npm-smoke.yml and judge it
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          home=$(mktemp -d)
-          from=$(mktemp -d)
-          unzip -q "built/spektra-cli-$VERSION-${{ matrix.rid }}.zip" -d "$home"
-          chmod +x "$home/spektra-cli"
-          cd "$from"
-          export HOME="$home"
-          test "$("$home/spektra-cli" --version)" = "spektra-cli $VERSION"
-          "$home/spektra-cli" manifest "$GITHUB_WORKSPACE/tests/fixtures" 2>&1 | tee "$home/manifest.txt"
-          test -s "$home/manifest.txt"
-          # A cache that cannot open, as without the SQLite library, is one line
-          # of output and still exit 0.
-          if grep -q 'cache unavailable' "$home/manifest.txt"; then exit 1; fi
-          # Nothing may land in the folder it was run from.
-          test -z "$(ls -A)"
-
-  # Installs what was just published on one runner per platform and runs it. On
-  # a tag everything above happens on Windows, so this is the only check that
-  # sees the Linux and macOS binaries actually execute. Tags only, because only
-  # a tag publishes.
-  smoke:
-    needs: release
-    if: github.ref_type == 'tag'
-    uses: ./.github/workflows/npm-smoke.yml
-    with:
-      version: ${{ needs.release.outputs.version }}
+        run: node packaging/npm/start-smoke.mjs --version "$VERSION" ${{ github.ref_type != 'tag' && '--build "$GITHUB_RUN_ID"' || '' }}
