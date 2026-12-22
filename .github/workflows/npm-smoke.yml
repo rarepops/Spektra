@@ -92,7 +92,13 @@ jobs:
         run: |
           home=$(mktemp -d)
           from=$(mktemp -d)
-          unzip -q "built/spektra-cli-$VERSION-${{ matrix.rid }}.zip" -d "$home"
+          zip="built/spektra-cli-$VERSION-${{ matrix.rid }}.zip"
+          # GitHub's Windows machines have no unzip.
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -Command Expand-Archive "$zip" "$(cygpath -w "$home")"
+          else
+            unzip -q "$zip" -d "$home"
+          fi
           chmod +x "$home/spektra-cli"
           cd "$from"
           export HOME="$home"
