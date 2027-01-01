@@ -6,7 +6,7 @@
          the GHSA-2m69-gcr7-jv3q advisory that 2.1.11 carried). The CLI single-file
          publish bundles that native library: after a bump, run the PUBLISHED
          spektra-cli with its cache, not just the build. -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
