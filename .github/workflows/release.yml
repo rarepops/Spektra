@@ -48,7 +48,7 @@ jobs:
       # building a JavaScript project: there is no lockfile to key a cache on,
       # and a restored ~/.npm has no business influencing bytes that get
       # published under a permanent version number.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -201,7 +201,7 @@ jobs:
         # the workflow's contents:write token and uploads the artifacts (and
         # SHA256SUMS.txt) users verify against, so a retagged v3 upstream must
         # not be able to change what executes here. Dependabot bumps the pin.
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           name: Spektra ${{ steps.v.outputs.version }}
           body_path: notes.md
